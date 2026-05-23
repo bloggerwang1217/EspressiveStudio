@@ -49,10 +49,15 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 	}
 
 	async start(options?: IEspressivoRuntimeStartOptions): Promise<IEspressivoRuntimeState> {
-		if (options) {
-			if (options.projectRoot) {
-				this.projectRoot = options.projectRoot;
+		const requestedProjectRoot = options?.projectRoot;
+		if (requestedProjectRoot && requestedProjectRoot !== this.projectRoot) {
+			const shouldRestart = this.process && this.process.exitCode === null;
+			this.projectRoot = requestedProjectRoot;
+			this.restartAttempts = 0;
+			if (shouldRestart) {
+				await this.stop();
 			}
+		} else if (options) {
 			this.restartAttempts = 0;
 		}
 

@@ -242,6 +242,7 @@ if [[ -f "${espressivoWorkbenchDesktopMain}" ]] && ! grep -Fq "${espressivoContr
 fi
 
 espressivoRuntimeClientImport="import '../platform/espressivo/electron-browser/espressivoRuntimeService.js';"
+espressivoProjectClientImport="import '../platform/espressivo/electron-browser/espressivoProjectService.js';"
 espressivoRuntimeClientAnchor="import './services/process/electron-browser/processService.js';"
 if [[ -f "${espressivoWorkbenchDesktopMain}" ]] && ! grep -Fq "${espressivoRuntimeClientImport}" "${espressivoWorkbenchDesktopMain}"; then
   if grep -Fq "${espressivoRuntimeClientAnchor}" "${espressivoWorkbenchDesktopMain}"; then
@@ -255,15 +256,36 @@ if [[ -f "${espressivoWorkbenchDesktopMain}" ]] && ! grep -Fq "${espressivoRunti
     printf '\n%s\n' "${espressivoRuntimeClientImport}" >> "${espressivoWorkbenchDesktopMain}"
   fi
 fi
+if [[ -f "${espressivoWorkbenchDesktopMain}" ]] && ! grep -Fq "${espressivoProjectClientImport}" "${espressivoWorkbenchDesktopMain}"; then
+  if grep -Fq "${espressivoRuntimeClientImport}" "${espressivoWorkbenchDesktopMain}"; then
+    espressivoWorkbenchDesktopMainTmp="$(mktemp)"
+    awk -v anchor="${espressivoRuntimeClientImport}" -v import="${espressivoProjectClientImport}" '
+      { print }
+      $0 == anchor { print import }
+    ' "${espressivoWorkbenchDesktopMain}" > "${espressivoWorkbenchDesktopMainTmp}"
+    mv "${espressivoWorkbenchDesktopMainTmp}" "${espressivoWorkbenchDesktopMain}"
+  else
+    printf '\n%s\n' "${espressivoProjectClientImport}" >> "${espressivoWorkbenchDesktopMain}"
+  fi
+fi
 
 espressivoElectronApp="src/vs/code/electron-main/app.ts"
 espressivoRuntimeMainImport="import { EspressivoRuntimeMainService } from '../../platform/espressivo/electron-main/espressivoRuntimeMainService.js';"
+espressivoProjectMainImport="import { EspressivoProjectMainService } from '../../platform/espressivo/electron-main/espressivoProjectMainService.js';"
 espressivoRuntimeMainImportAnchor="import { ProcessMainService } from '../../platform/process/electron-main/processMainService.js';"
-espressivoRuntimeChannelImport="import { ESPRESSIVO_RUNTIME_MAIN_CHANNEL } from '../../platform/espressivo/common/espressivo.js';"
+espressivoRuntimeChannelImport="import { ESPRESSIVO_RUNTIME_MAIN_CHANNEL, ESPRESSIVO_PROJECT_MAIN_CHANNEL } from '../../platform/espressivo/common/espressivo.js';"
 espressivoRuntimeChannelImportAnchor="import { IProductService } from '../../platform/product/common/productService.js';"
 if [[ -f "${espressivoElectronApp}" ]] && ! grep -Fq "${espressivoRuntimeMainImport}" "${espressivoElectronApp}"; then
   espressivoElectronAppTmp="$(mktemp)"
   awk -v anchor="${espressivoRuntimeMainImportAnchor}" -v import="${espressivoRuntimeMainImport}" '
+    { print }
+    $0 == anchor { print import }
+  ' "${espressivoElectronApp}" > "${espressivoElectronAppTmp}"
+  mv "${espressivoElectronAppTmp}" "${espressivoElectronApp}"
+fi
+if [[ -f "${espressivoElectronApp}" ]] && ! grep -Fq "${espressivoProjectMainImport}" "${espressivoElectronApp}"; then
+  espressivoElectronAppTmp="$(mktemp)"
+  awk -v anchor="${espressivoRuntimeMainImport}" -v import="${espressivoProjectMainImport}" '
     { print }
     $0 == anchor { print import }
   ' "${espressivoElectronApp}" > "${espressivoElectronAppTmp}"
@@ -286,6 +308,8 @@ if [[ -f "${espressivoElectronApp}" ]] && ! grep -Fq "const espressivoRuntimeCha
       print "\t\t// Espressivo Runtime";
       print "\t\tconst espressivoRuntimeChannel = ProxyChannel.fromService(new EspressivoRuntimeMainService(accessor.get(IEnvironmentMainService), accessor.get(ILifecycleMainService), this.logService), disposables);";
       print "\t\tmainProcessElectronServer.registerChannel(ESPRESSIVO_RUNTIME_MAIN_CHANNEL, espressivoRuntimeChannel);";
+      print "\t\tconst espressivoProjectChannel = ProxyChannel.fromService(new EspressivoProjectMainService(accessor.get(IEnvironmentMainService), this.logService), disposables);";
+      print "\t\tmainProcessElectronServer.registerChannel(ESPRESSIVO_PROJECT_MAIN_CHANNEL, espressivoProjectChannel);";
     }
   ' "${espressivoElectronApp}" > "${espressivoElectronAppTmp}"
   mv "${espressivoElectronAppTmp}" "${espressivoElectronApp}"

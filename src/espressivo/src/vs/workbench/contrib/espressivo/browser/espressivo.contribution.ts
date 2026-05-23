@@ -12,6 +12,7 @@ import { ServicesAccessor } from '../../../../platform/instantiation/common/inst
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
 import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_PRODUCT_NAME, ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE, type IEspressivoRuntimeResult } from '../../../../platform/espressivo/common/espressivo.js';
+import { IEspressivoProjectService, type IEspressivoProjectResult, type IEspressivoProjectState } from '../../../../platform/espressivo/common/espressivoProject.js';
 import { IEspressivoRuntimeService } from '../../../../platform/espressivo/common/espressivoRuntime.js';
 import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
@@ -109,17 +110,19 @@ export class EspressivoCoreContribution extends Disposable implements IWorkbench
 
 	constructor(
 		@IWebviewWorkbenchService webviewWorkbenchService: IWebviewWorkbenchService,
+		@IEspressivoProjectService espressivoProjectService: IEspressivoProjectService,
 		@IEspressivoRuntimeService espressivoRuntimeService: IEspressivoRuntimeService,
 		@INotificationService notificationService: INotificationService,
 		@IWorkspaceContextService workspaceContextService: IWorkspaceContextService
 	) {
 		super();
 
-		void espressivoRuntimeService.start({ projectRoot: resolveEspressivoProjectRoot(workspaceContextService) }).then(state => {
-			if (state.status === 'failed') {
-				notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${state.message}`);
-			}
-		});
+		void prepareEspressivoProjectAndRuntime(
+			espressivoProjectService,
+			espressivoRuntimeService,
+			notificationService,
+			resolveEspressivoProjectRoot(workspaceContextService)
+		);
 		openEspressivoScorePreview(webviewWorkbenchService);
 	}
 }
@@ -138,8 +141,18 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 
 		run(accessor: ServicesAccessor, ...args: unknown[]): void {
 			if (id === EspressivoCommandId.OpenScorePreview) {
-				void accessor.get(IEspressivoRuntimeService).start({ projectRoot: resolveEspressivoProjectRoot(accessor.get(IWorkspaceContextService)) });
+				void prepareEspressivoProjectAndRuntime(
+					accessor.get(IEspressivoProjectService),
+					accessor.get(IEspressivoRuntimeService),
+					accessor.get(INotificationService),
+					resolveEspressivoProjectRoot(accessor.get(IWorkspaceContextService))
+				);
 				openEspressivoScorePreview(accessor.get(IWebviewWorkbenchService));
+				return;
+			}
+
+			if (id === EspressivoCommandId.NewProject || id === EspressivoCommandId.OpenProject) {
+				void promptForProjectRoot(accessor);
 				return;
 			}
 
@@ -167,6 +180,64 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 			notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${status}`);
 		}
 	});
+}
+
+async function prepareEspressivoProjectAndRuntime(
+	espressivoProjectService: IEspressivoProjectService,
+	espressivoRuntimeService: IEspressivoRuntimeService,
+	notificationService: INotificationService,
+	projectRoot: string | undefined
+): Promise<void> {
+	let runtimeProjectRoot = projectRoot;
+
+	if (projectRoot) {
+		const projectResult = await espressivoProjectService.ensureProject(projectRoot);
+		if (projectResult.ok && projectResult.data) {
+			runtimeProjectRoot = projectResult.data.projectRoot;
+		} else {
+			notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${projectResult.message}`);
+		}
+	}
+
+	const state = await espressivoRuntimeService.start({ projectRoot: runtimeProjectRoot });
+	if (state.status === 'failed') {
+		notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${state.message}`);
+	}
+}
+
+async function promptForProjectRoot(accessor: ServicesAccessor): Promise<void> {
+	const workspaceContextService = accessor.get(IWorkspaceContextService);
+	const notificationService = accessor.get(INotificationService);
+	const projectRoot = await accessor.get(IQuickInputService).input({
+		value: resolveEspressivoProjectRoot(workspaceContextService) ?? '',
+		placeHolder: localize('espressivo.projectRoot.placeholder', 'Absolute path to an Espressivo project folder'),
+		prompt: localize('espressivo.projectRoot.prompt', 'Create or open an Espressivo project folder')
+	});
+
+	if (!projectRoot) {
+		return;
+	}
+
+	const result = await accessor.get(IEspressivoProjectService).ensureProject(projectRoot);
+	showProjectResult(notificationService, result);
+	if (result.ok && result.data) {
+		await prepareEspressivoProjectAndRuntime(
+			accessor.get(IEspressivoProjectService),
+			accessor.get(IEspressivoRuntimeService),
+			notificationService,
+			result.data.projectRoot
+		);
+	}
+}
+
+function showProjectResult(notificationService: INotificationService, result: IEspressivoProjectResult<IEspressivoProjectState>): void {
+	if (!result.ok || !result.data) {
+		notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${result.message}`);
+		return;
+	}
+
+	const created = result.data.createdFiles.length + result.data.copiedTemplateFiles.length;
+	notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${created} project files prepared`);
 }
 
 function resolveEspressivoProjectRoot(workspaceContextService: IWorkspaceContextService): string | undefined {

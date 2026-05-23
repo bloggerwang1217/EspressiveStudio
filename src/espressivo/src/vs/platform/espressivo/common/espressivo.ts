@@ -11,6 +11,7 @@ export const ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE = 'espressivo.scorePreview';
 export const ESPRESSIVO_PREVIEW_API_ORIGIN = 'http://127.0.0.1:4174';
 export const ESPRESSIVO_PREVIEW_APP_ORIGIN = 'http://127.0.0.1:5173';
 export const ESPRESSIVO_RUNTIME_MAIN_CHANNEL = 'espressivoRuntime';
+export const ESPRESSIVO_PROJECT_MAIN_CHANNEL = 'espressivoProject';
 
 export type EspressivoRuntimeStatus = 'stopped' | 'starting' | 'running' | 'failed';
 export type EspressivoPreviewStatus = 'idle' | 'rendering' | 'ready' | 'validation-error' | 'render-error';
