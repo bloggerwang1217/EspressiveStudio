@@ -200,18 +200,75 @@ done
 
 espressivoWorkbenchMain="src/vs/workbench/workbench.common.main.ts"
 espressivoContributionImport="import './contrib/espressivo/browser/espressivo.contribution.js';"
-espressivoContributionAnchor="import './contrib/opener/browser/opener.contribution.js';"
-if [[ -f "${espressivoWorkbenchMain}" ]] && ! grep -Fq "${espressivoContributionImport}" "${espressivoWorkbenchMain}"; then
-  if grep -Fq "${espressivoContributionAnchor}" "${espressivoWorkbenchMain}"; then
-    espressivoWorkbenchMainTmp="$(mktemp)"
-    awk -v anchor="${espressivoContributionAnchor}" -v import="${espressivoContributionImport}" '
+if [[ -f "${espressivoWorkbenchMain}" ]] && grep -Fq "${espressivoContributionImport}" "${espressivoWorkbenchMain}"; then
+  espressivoWorkbenchMainTmp="$(mktemp)"
+  awk -v import="${espressivoContributionImport}" '$0 != import { print }' "${espressivoWorkbenchMain}" > "${espressivoWorkbenchMainTmp}"
+  mv "${espressivoWorkbenchMainTmp}" "${espressivoWorkbenchMain}"
+fi
+
+espressivoWorkbenchDesktopMain="src/vs/workbench/workbench.desktop.main.ts"
+espressivoContributionDesktopAnchor="import './electron-browser/desktop.contribution.js';"
+if [[ -f "${espressivoWorkbenchDesktopMain}" ]] && ! grep -Fq "${espressivoContributionImport}" "${espressivoWorkbenchDesktopMain}"; then
+  if grep -Fq "${espressivoContributionDesktopAnchor}" "${espressivoWorkbenchDesktopMain}"; then
+    espressivoWorkbenchDesktopMainTmp="$(mktemp)"
+    awk -v anchor="${espressivoContributionDesktopAnchor}" -v import="${espressivoContributionImport}" '
       { print }
       $0 == anchor { print ""; print "// Espressivo core"; print import }
-    ' "${espressivoWorkbenchMain}" > "${espressivoWorkbenchMainTmp}"
-    mv "${espressivoWorkbenchMainTmp}" "${espressivoWorkbenchMain}"
+    ' "${espressivoWorkbenchDesktopMain}" > "${espressivoWorkbenchDesktopMainTmp}"
+    mv "${espressivoWorkbenchDesktopMainTmp}" "${espressivoWorkbenchDesktopMain}"
   else
-    printf '\n%s\n' "${espressivoContributionImport}" >> "${espressivoWorkbenchMain}"
+    printf '\n%s\n' "${espressivoContributionImport}" >> "${espressivoWorkbenchDesktopMain}"
   fi
+fi
+
+espressivoRuntimeClientImport="import '../platform/espressivo/electron-browser/espressivoRuntimeService.js';"
+espressivoRuntimeClientAnchor="import './services/process/electron-browser/processService.js';"
+if [[ -f "${espressivoWorkbenchDesktopMain}" ]] && ! grep -Fq "${espressivoRuntimeClientImport}" "${espressivoWorkbenchDesktopMain}"; then
+  if grep -Fq "${espressivoRuntimeClientAnchor}" "${espressivoWorkbenchDesktopMain}"; then
+    espressivoWorkbenchDesktopMainTmp="$(mktemp)"
+    awk -v anchor="${espressivoRuntimeClientAnchor}" -v import="${espressivoRuntimeClientImport}" '
+      { print }
+      $0 == anchor { print import }
+    ' "${espressivoWorkbenchDesktopMain}" > "${espressivoWorkbenchDesktopMainTmp}"
+    mv "${espressivoWorkbenchDesktopMainTmp}" "${espressivoWorkbenchDesktopMain}"
+  else
+    printf '\n%s\n' "${espressivoRuntimeClientImport}" >> "${espressivoWorkbenchDesktopMain}"
+  fi
+fi
+
+espressivoElectronApp="src/vs/code/electron-main/app.ts"
+espressivoRuntimeMainImport="import { EspressivoRuntimeMainService } from '../../platform/espressivo/electron-main/espressivoRuntimeMainService.js';"
+espressivoRuntimeMainImportAnchor="import { ProcessMainService } from '../../platform/process/electron-main/processMainService.js';"
+espressivoRuntimeChannelImport="import { ESPRESSIVO_RUNTIME_MAIN_CHANNEL } from '../../platform/espressivo/common/espressivo.js';"
+espressivoRuntimeChannelImportAnchor="import { IProductService } from '../../platform/product/common/productService.js';"
+if [[ -f "${espressivoElectronApp}" ]] && ! grep -Fq "${espressivoRuntimeMainImport}" "${espressivoElectronApp}"; then
+  espressivoElectronAppTmp="$(mktemp)"
+  awk -v anchor="${espressivoRuntimeMainImportAnchor}" -v import="${espressivoRuntimeMainImport}" '
+    { print }
+    $0 == anchor { print import }
+  ' "${espressivoElectronApp}" > "${espressivoElectronAppTmp}"
+  mv "${espressivoElectronAppTmp}" "${espressivoElectronApp}"
+fi
+if [[ -f "${espressivoElectronApp}" ]] && ! grep -Fq "${espressivoRuntimeChannelImport}" "${espressivoElectronApp}"; then
+  espressivoElectronAppTmp="$(mktemp)"
+  awk -v anchor="${espressivoRuntimeChannelImportAnchor}" -v import="${espressivoRuntimeChannelImport}" '
+    { print }
+    $0 == anchor { print import }
+  ' "${espressivoElectronApp}" > "${espressivoElectronAppTmp}"
+  mv "${espressivoElectronAppTmp}" "${espressivoElectronApp}"
+fi
+if [[ -f "${espressivoElectronApp}" ]] && ! grep -Fq "const espressivoRuntimeChannel = ProxyChannel.fromService" "${espressivoElectronApp}"; then
+  espressivoElectronAppTmp="$(mktemp)"
+  awk '
+    { print }
+    $0 ~ /mainProcessElectronServer\.registerChannel\('\''process'\'', processChannel\);/ {
+      print "";
+      print "\t\t// Espressivo Runtime";
+      print "\t\tconst espressivoRuntimeChannel = ProxyChannel.fromService(new EspressivoRuntimeMainService(accessor.get(IEnvironmentMainService), accessor.get(ILifecycleMainService), this.logService), disposables);";
+      print "\t\tmainProcessElectronServer.registerChannel(ESPRESSIVO_RUNTIME_MAIN_CHANNEL, espressivoRuntimeChannel);";
+    }
+  ' "${espressivoElectronApp}" > "${espressivoElectronAppTmp}"
+  mv "${espressivoElectronAppTmp}" "${espressivoElectronApp}"
 fi
 # }}}
 

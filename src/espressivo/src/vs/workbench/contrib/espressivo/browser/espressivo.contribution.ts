@@ -9,6 +9,7 @@ import { Action2, registerAction2 } from '../../../../platform/actions/common/ac
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_PRODUCT_NAME, ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE } from '../../../../platform/espressivo/common/espressivo.js';
+import { IEspressivoRuntimeService } from '../../../../platform/espressivo/common/espressivoRuntime.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
 import { WebviewContentPurpose } from '../../webview/browser/webview.js';
@@ -103,10 +104,17 @@ export class EspressivoCoreContribution extends Disposable implements IWorkbench
 	static readonly ID = 'workbench.contrib.espressivo.core';
 
 	constructor(
-		@IWebviewWorkbenchService webviewWorkbenchService: IWebviewWorkbenchService
+		@IWebviewWorkbenchService webviewWorkbenchService: IWebviewWorkbenchService,
+		@IEspressivoRuntimeService espressivoRuntimeService: IEspressivoRuntimeService,
+		@INotificationService notificationService: INotificationService
 	) {
 		super();
 
+		void espressivoRuntimeService.start().then(state => {
+			if (state.status === 'failed') {
+				notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${state.message}`);
+			}
+		});
 		openEspressivoScorePreview(webviewWorkbenchService);
 	}
 }
@@ -125,6 +133,7 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 
 		run(accessor: ServicesAccessor): void {
 			if (id === EspressivoCommandId.OpenScorePreview) {
+				void accessor.get(IEspressivoRuntimeService).start();
 				openEspressivoScorePreview(accessor.get(IWebviewWorkbenchService));
 				return;
 			}
