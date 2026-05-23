@@ -8,6 +8,7 @@ import { Schemas } from '../../../../base/common/network.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
@@ -23,6 +24,10 @@ import { IWebviewWorkbenchService } from '../../webviewPanel/browser/webviewWork
 
 const ESPRESSIVO_CATEGORY = localize2('espressivo.category', 'Espressivo');
 const ESPRESSIVO_SCORE_PREVIEW_TITLE = localize('espressivo.scorePreview.title', 'Espressivo Score Preview');
+const WORKBENCH_CLOSE_PANEL_COMMAND = 'workbench.action.closePanel';
+const WORKBENCH_CLOSE_SIDEBAR_COMMAND = 'workbench.action.closeSidebar';
+const WORKBENCH_FOCUS_TERMINAL_COMMAND = 'workbench.action.terminal.focus';
+const WORKBENCH_OPEN_EXPLORER_COMMAND = 'workbench.view.explorer';
 
 let scorePreviewInput: WebviewInput | undefined;
 
@@ -113,7 +118,8 @@ export class EspressivoCoreContribution extends Disposable implements IWorkbench
 		@IEspressivoProjectService espressivoProjectService: IEspressivoProjectService,
 		@IEspressivoRuntimeService espressivoRuntimeService: IEspressivoRuntimeService,
 		@INotificationService notificationService: INotificationService,
-		@IWorkspaceContextService workspaceContextService: IWorkspaceContextService
+		@IWorkspaceContextService workspaceContextService: IWorkspaceContextService,
+		@ICommandService commandService: ICommandService
 	) {
 		super();
 
@@ -124,6 +130,7 @@ export class EspressivoCoreContribution extends Disposable implements IWorkbench
 			resolveEspressivoProjectRoot(workspaceContextService)
 		);
 		openEspressivoScorePreview(webviewWorkbenchService);
+		hideInheritedCodeWorkbench(commandService);
 	}
 }
 
@@ -196,10 +203,35 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 				return;
 			}
 
+			if (id === EspressivoCommandId.OpenAdvancedFileView) {
+				void openAdvancedFileView(accessor);
+				return;
+			}
+
 			const notificationService = accessor.get(INotificationService);
 			notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${status}`);
 		}
 	});
+}
+
+function hideInheritedCodeWorkbench(commandService: ICommandService): void {
+	void runWorkbenchCommand(commandService, WORKBENCH_CLOSE_SIDEBAR_COMMAND);
+	void runWorkbenchCommand(commandService, WORKBENCH_CLOSE_PANEL_COMMAND);
+}
+
+async function openAdvancedFileView(accessor: ServicesAccessor): Promise<void> {
+	const commandService = accessor.get(ICommandService);
+	await runWorkbenchCommand(commandService, WORKBENCH_OPEN_EXPLORER_COMMAND);
+	await openSourceScore(accessor);
+	await runWorkbenchCommand(commandService, WORKBENCH_FOCUS_TERMINAL_COMMAND);
+}
+
+async function runWorkbenchCommand(commandService: ICommandService, commandId: string): Promise<void> {
+	try {
+		await commandService.executeCommand(commandId);
+	} catch {
+		// Espressivo treats inherited workbench views as optional advanced-mode affordances.
+	}
 }
 
 async function prepareEspressivoProjectAndRuntime(
