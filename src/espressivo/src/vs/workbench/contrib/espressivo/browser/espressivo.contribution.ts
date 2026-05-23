@@ -171,6 +171,26 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 				return;
 			}
 
+			if (id === EspressivoCommandId.RenderActiveScore) {
+				void showRuntimeResult(accessor.get(INotificationService), accessor.get(IEspressivoRuntimeService).renderActiveScore());
+				return;
+			}
+
+			if (id === EspressivoCommandId.ValidateActiveScore) {
+				void showRuntimeResult(accessor.get(INotificationService), accessor.get(IEspressivoRuntimeService).validateActiveScore());
+				return;
+			}
+
+			if (id === EspressivoCommandId.ExportMusicXML) {
+				void showRuntimeResult(accessor.get(INotificationService), accessor.get(IEspressivoRuntimeService).exportMusicXML());
+				return;
+			}
+
+			if (id === EspressivoCommandId.ExportMuseScore) {
+				void showRuntimeResult(accessor.get(INotificationService), accessor.get(IEspressivoRuntimeService).exportMuseScore());
+				return;
+			}
+
 			if (id === EspressivoCommandId.OpenSourceScore) {
 				void openSourceScore(accessor);
 				return;
@@ -302,11 +322,20 @@ function parseMeasures(value: unknown): number[] {
 async function showRuntimeResult<T>(notificationService: INotificationService, resultPromise: Promise<IEspressivoRuntimeResult<T>>): Promise<void> {
 	const result = await resultPromise;
 	if (result.ok) {
-		notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${result.message}`);
+		const exportedFiles = exportedFileSummary(result.data);
+		notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${exportedFiles ? `${result.message}: ${exportedFiles}` : result.message}`);
 		return;
 	}
 
 	notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${result.message}`);
+}
+
+function exportedFileSummary(data: unknown): string | undefined {
+	if (!data || typeof data !== 'object' || !('files' in data) || !Array.isArray(data.files)) {
+		return undefined;
+	}
+
+	return data.files.join(', ');
 }
 
 function openEspressivoScorePreview(webviewWorkbenchService: IWebviewWorkbenchService): void {

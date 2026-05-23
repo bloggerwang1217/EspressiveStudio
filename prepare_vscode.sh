@@ -23,6 +23,10 @@ if [[ -d "${ESPRESSIVO_RUNTIME_SOURCE}" ]]; then
 
   espressivoPreviewApp="vscode/resources/app/espressivo-runtime/preview-app"
   espressivoPreviewPackage="${espressivoPreviewApp}/package.json"
+  espressivoPreviewServer="${espressivoPreviewApp}/server/preview-server.ts"
+  if [[ -f "${espressivoPreviewServer}" ]]; then
+    node build/espressivo/patch-preview-runtime.js "${espressivoPreviewServer}"
+  fi
   if [[ -f "${espressivoPreviewPackage}" ]]; then
     node - "${espressivoPreviewPackage}" <<'NODE'
 const fs = require('fs');

@@ -12,7 +12,7 @@ import { Disposable } from '../../../base/common/lifecycle.js';
 import { IEnvironmentMainService } from '../../environment/electron-main/environmentMainService.js';
 import { ILifecycleMainService } from '../../lifecycle/electron-main/lifecycleMainService.js';
 import { ILogService } from '../../log/common/log.js';
-import { ESPRESSIVO_ACTIVE_SCORE_STATE_PATH, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_RUNTIME_ROOT, type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeStartOptions, type IEspressivoRuntimeState } from '../common/espressivo.js';
+import { ESPRESSIVO_ACTIVE_SCORE_STATE_PATH, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_RUNTIME_ROOT, type IEspressivoActiveScoreState, type IEspressivoExportResult, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeStartOptions, type IEspressivoRuntimeState, type IEspressivoScoreCommandResult } from '../common/espressivo.js';
 import { IEspressivoRuntimeService } from '../common/espressivoRuntime.js';
 
 interface IPreviewCommandResponse {
@@ -156,6 +156,39 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 			const activeScoreState = this.writeActiveScoreState(roots.runtimeRoot, input);
 			return activeScoreState;
 		});
+	}
+
+	async renderActiveScore(): Promise<IEspressivoRuntimeResult<IEspressivoScoreCommandResult>> {
+		return this.withRunningRuntime('Active score rendered', async roots => {
+			const previewState = await this.waitForPreviewState();
+			const output = join(this.projectRoot ?? roots.runtimeRoot, 'render', 'score.svg');
+			const result = await this.runRuntimeScript(roots.runtimeRoot, 'scripts/render-score', [previewState.input, output]);
+			if (result.exitCode !== 0) {
+				throw new Error(result.stderr || result.stdout || 'Render failed');
+			}
+
+			return result;
+		});
+	}
+
+	async validateActiveScore(): Promise<IEspressivoRuntimeResult<IEspressivoScoreCommandResult>> {
+		return this.withRunningRuntime('Active score validated', async roots => {
+			const previewState = await this.waitForPreviewState();
+			const result = await this.runRuntimeScript(roots.runtimeRoot, 'scripts/check-kern-structure', [previewState.input]);
+			if (result.exitCode !== 0) {
+				throw new Error(result.stderr || result.stdout || 'Validation failed');
+			}
+
+			return result;
+		});
+	}
+
+	async exportMusicXML(): Promise<IEspressivoRuntimeResult<IEspressivoExportResult>> {
+		return this.exportActiveScore('musicxml', 'MusicXML exported');
+	}
+
+	async exportMuseScore(): Promise<IEspressivoRuntimeResult<IEspressivoExportResult>> {
+		return this.exportActiveScore('musescore', 'MuseScore file exported');
 	}
 
 	async undoScoreEdit(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>> {
@@ -339,6 +372,72 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 		}
 
 		return undefined;
+	}
+
+	private exportActiveScore(format: IEspressivoExportResult['format'], message: string): Promise<IEspressivoRuntimeResult<IEspressivoExportResult>> {
+		return this.withRunningRuntime(message, async roots => {
+			const previewState = await this.waitForPreviewState();
+			const validation = await this.runRuntimeScript(roots.runtimeRoot, 'scripts/check-kern-structure', [previewState.input]);
+			if (validation.exitCode !== 0) {
+				throw new Error(validation.stderr || validation.stdout || 'Validation failed');
+			}
+
+			const outputDirectory = join(this.projectRoot ?? roots.runtimeRoot, 'output');
+			const delivered = await this.runRuntimeScript(roots.runtimeRoot, 'scripts/deliver-score', [previewState.input, outputDirectory, 'exported', format]);
+			if (delivered.exitCode !== 0) {
+				throw new Error(delivered.stderr || delivered.stdout || 'Export failed');
+			}
+
+			return {
+				input: previewState.input,
+				format,
+				outputDirectory,
+				files: delivered.stdout.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+				exitCode: delivered.exitCode,
+				stdout: delivered.stdout,
+				stderr: delivered.stderr
+			};
+		});
+	}
+
+	private runRuntimeScript(runtimeRoot: string, command: string, args: string[]): Promise<IEspressivoScoreCommandResult> {
+		return new Promise(resolveScript => {
+			let resolved = false;
+			const resolveOnce = (result: IEspressivoScoreCommandResult) => {
+				if (!resolved) {
+					resolved = true;
+					resolveScript(result);
+				}
+			};
+			const child = spawn(command, args, {
+				cwd: runtimeRoot,
+				stdio: ['ignore', 'pipe', 'pipe'],
+				windowsHide: true
+			});
+			const stdout: Buffer[] = [];
+			const stderr: Buffer[] = [];
+
+			child.stdout?.on('data', chunk => stdout.push(Buffer.from(chunk)));
+			child.stderr?.on('data', chunk => stderr.push(Buffer.from(chunk)));
+			child.once('error', error => {
+				resolveOnce({
+					input: args[0],
+					output: args[1],
+					exitCode: 1,
+					stdout: '',
+					stderr: error.message
+				});
+			});
+			child.once('close', code => {
+				resolveOnce({
+					input: args[0],
+					output: args[1],
+					exitCode: code ?? 1,
+					stdout: Buffer.concat(stdout).toString('utf8'),
+					stderr: Buffer.concat(stderr).toString('utf8')
+				});
+			});
+		});
 	}
 
 	private writeActiveScoreState(runtimeRoot: string, input: string): IEspressivoActiveScoreState {

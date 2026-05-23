@@ -61,6 +61,24 @@ export interface IEspressivoFocusResult {
 	readonly previewState: IEspressivoPreviewState;
 }
 
+export interface IEspressivoScoreCommandResult {
+	readonly input: string;
+	readonly output: string | undefined;
+	readonly exitCode: number;
+	readonly stdout: string;
+	readonly stderr: string;
+}
+
+export interface IEspressivoExportResult {
+	readonly input: string;
+	readonly format: 'musicxml' | 'musescore';
+	readonly outputDirectory: string;
+	readonly files: readonly string[];
+	readonly exitCode: number;
+	readonly stdout: string;
+	readonly stderr: string;
+}
+
 export interface IEspressivoRuntimeResult<T> {
 	readonly ok: boolean;
 	readonly message: string;
