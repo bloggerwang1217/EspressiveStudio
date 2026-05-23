@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createDecorator } from '../../instantiation/common/instantiation.js';
-import { type IEspressivoRuntimeState } from './espressivo.js';
+import { type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeState } from './espressivo.js';
 
 export const IEspressivoRuntimeService = createDecorator<IEspressivoRuntimeService>('espressivoRuntimeService');
 
@@ -14,4 +14,9 @@ export interface IEspressivoRuntimeService {
 	start(): Promise<IEspressivoRuntimeState>;
 	stop(): Promise<IEspressivoRuntimeState>;
 	getState(): Promise<IEspressivoRuntimeState>;
+	getPreviewState(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>>;
+	setActiveScore(input: string): Promise<IEspressivoRuntimeResult<IEspressivoActiveScoreState>>;
+	undoScoreEdit(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>>;
+	redoScoreEdit(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>>;
+	focusMeasures(measures: readonly number[]): Promise<IEspressivoRuntimeResult<IEspressivoFocusResult>>;
 }

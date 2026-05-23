@@ -4,15 +4,24 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ChildProcess, spawn } from 'child_process';
-import { existsSync } from 'fs';
-import { join } from 'path';
+import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import { request as httpRequest } from 'http';
+import { isAbsolute, join, resolve } from 'path';
 import { isWindows } from '../../../base/common/platform.js';
 import { Disposable } from '../../../base/common/lifecycle.js';
 import { IEnvironmentMainService } from '../../environment/electron-main/environmentMainService.js';
 import { ILifecycleMainService } from '../../lifecycle/electron-main/lifecycleMainService.js';
 import { ILogService } from '../../log/common/log.js';
-import { ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_RUNTIME_ROOT, type IEspressivoRuntimeState } from '../common/espressivo.js';
+import { ESPRESSIVO_ACTIVE_SCORE_STATE_PATH, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_RUNTIME_ROOT, type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeState } from '../common/espressivo.js';
 import { IEspressivoRuntimeService } from '../common/espressivoRuntime.js';
+
+interface IPreviewCommandResponse {
+	readonly ok: boolean;
+	readonly input?: string;
+	readonly measures?: readonly number[];
+	readonly changedMeasureIds?: readonly string[];
+	readonly error?: string;
+}
 
 export class EspressivoRuntimeMainService extends Disposable implements IEspressivoRuntimeService {
 
@@ -103,6 +112,63 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 		return this.state;
 	}
 
+	async getPreviewState(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>> {
+		return this.withRunningRuntime('Preview runtime state is ready', async () => this.waitForPreviewState());
+	}
+
+	async setActiveScore(input: string): Promise<IEspressivoRuntimeResult<IEspressivoActiveScoreState>> {
+		return this.withRunningRuntime('Active score switched', async roots => {
+			await this.waitForPreviewState();
+			const response = await this.requestPreviewJson<IPreviewCommandResponse>('/input', 'POST', { input });
+			if (!response.ok) {
+				throw new Error(response.error ?? 'Preview runtime rejected active score input');
+			}
+
+			const activeScoreState = this.writeActiveScoreState(roots.runtimeRoot, input);
+			return activeScoreState;
+		});
+	}
+
+	async undoScoreEdit(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>> {
+		return this.withRunningRuntime('Score undo applied', async () => {
+			await this.waitForPreviewState();
+			const response = await this.requestPreviewJson<IPreviewCommandResponse>('/undo', 'POST');
+			if (!response.ok) {
+				throw new Error(response.error ?? 'Preview runtime rejected undo');
+			}
+
+			return this.waitForPreviewState();
+		});
+	}
+
+	async redoScoreEdit(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>> {
+		return this.withRunningRuntime('Score redo applied', async () => {
+			await this.waitForPreviewState();
+			const response = await this.requestPreviewJson<IPreviewCommandResponse>('/redo', 'POST');
+			if (!response.ok) {
+				throw new Error(response.error ?? 'Preview runtime rejected redo');
+			}
+
+			return this.waitForPreviewState();
+		});
+	}
+
+	async focusMeasures(measures: readonly number[]): Promise<IEspressivoRuntimeResult<IEspressivoFocusResult>> {
+		return this.withRunningRuntime('Score focus updated', async () => {
+			await this.waitForPreviewState();
+			const response = await this.requestPreviewJson<IPreviewCommandResponse>('/focus', 'POST', { measures });
+			if (!response.ok) {
+				throw new Error(response.error ?? 'Preview runtime rejected measure focus');
+			}
+
+			return {
+				measures: response.measures ?? [],
+				changedMeasureIds: response.changedMeasureIds ?? [],
+				previewState: await this.waitForPreviewState()
+			};
+		});
+	}
+
 	private resolveRuntimeRoots(): { runtimeRoot: string; previewAppRoot: string } | undefined {
 		const candidates = [
 			join(this.environmentMainService.appRoot, ESPRESSIVO_RUNTIME_ROOT),
@@ -125,6 +191,113 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 		}
 
 		return 'start';
+	}
+
+	private async withRunningRuntime<T>(successMessage: string, operation: (roots: { runtimeRoot: string; previewAppRoot: string }) => Promise<T>): Promise<IEspressivoRuntimeResult<T>> {
+		const state = await this.start();
+		if (state.status === 'failed' || !state.runtimeRoot || !state.previewAppRoot) {
+			return { ok: false, message: state.message };
+		}
+
+		try {
+			return {
+				ok: true,
+				message: successMessage,
+				data: await operation({ runtimeRoot: state.runtimeRoot, previewAppRoot: state.previewAppRoot })
+			};
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			this.logService.warn(`[Espressivo] ${message}`);
+			return { ok: false, message };
+		}
+	}
+
+	private async waitForPreviewState(): Promise<IEspressivoPreviewState> {
+		let lastError: Error | undefined;
+
+		for (let attempt = 0; attempt < 20; attempt++) {
+			try {
+				return await this.requestPreviewJson<IEspressivoPreviewState>('/state', 'GET');
+			} catch (error) {
+				lastError = error instanceof Error ? error : new Error(String(error));
+				await this.sleep(Math.min(1200, 150 + attempt * 75));
+			}
+		}
+
+		throw lastError ?? new Error('Preview runtime did not become ready');
+	}
+
+	private requestPreviewJson<T>(path: string, method: 'GET' | 'POST', payload?: unknown): Promise<T> {
+		const url = new URL(path, ESPRESSIVO_PREVIEW_API_ORIGIN);
+		const body = typeof payload === 'undefined' ? undefined : JSON.stringify(payload);
+
+		return new Promise<T>((resolveRequest, rejectRequest) => {
+			const request = httpRequest({
+				hostname: url.hostname,
+				port: Number(url.port),
+				path: `${url.pathname}${url.search}`,
+				method,
+				headers: body
+					? {
+						'Content-Type': 'application/json',
+						'Content-Length': Buffer.byteLength(body)
+					}
+					: undefined
+			}, response => {
+				const chunks: Buffer[] = [];
+
+				response.on('data', chunk => chunks.push(Buffer.from(chunk)));
+				response.on('end', () => {
+					const responseBody = Buffer.concat(chunks).toString('utf8');
+					let parsed: unknown;
+
+					try {
+						parsed = responseBody ? JSON.parse(responseBody) : {};
+					} catch (error) {
+						rejectRequest(error);
+						return;
+					}
+
+					if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
+						const errorMessage = this.errorMessageFromResponse(parsed) ?? `Preview runtime returned HTTP ${response.statusCode ?? 'unknown'}`;
+						rejectRequest(new Error(errorMessage));
+						return;
+					}
+
+					resolveRequest(parsed as T);
+				});
+			});
+
+			request.on('error', error => rejectRequest(error));
+			request.setTimeout(5000, () => request.destroy(new Error('Preview runtime request timed out')));
+			request.end(body);
+		});
+	}
+
+	private errorMessageFromResponse(response: unknown): string | undefined {
+		if (response && typeof response === 'object' && 'error' in response && typeof response.error === 'string') {
+			return response.error;
+		}
+
+		return undefined;
+	}
+
+	private writeActiveScoreState(runtimeRoot: string, input: string): IEspressivoActiveScoreState {
+		const activeKernAbsolute = isAbsolute(input) ? input : resolve(runtimeRoot, input);
+		const activeScoreState: IEspressivoActiveScoreState = {
+			activeKern: input,
+			activeKernAbsolute,
+			previewRuntime: ESPRESSIVO_PREVIEW_API_ORIGIN,
+			updatedAt: new Date().toISOString()
+		};
+		const activeScoreStatePath = join(runtimeRoot, ESPRESSIVO_ACTIVE_SCORE_STATE_PATH);
+		mkdirSync(join(runtimeRoot, 'work'), { recursive: true });
+		writeFileSync(activeScoreStatePath, `${JSON.stringify(activeScoreState, null, 2)}\n`);
+		return activeScoreState;
+	}
+
+	private sleep(duration: number): Promise<void> {
+		return new Promise(resolveSleep => setTimeout(resolveSleep, duration));
 	}
 
 	private createState(

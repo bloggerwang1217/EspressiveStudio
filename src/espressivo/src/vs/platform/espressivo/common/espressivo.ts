@@ -6,12 +6,14 @@
 export const ESPRESSIVO_PRODUCT_NAME = 'Espressivo Studio';
 export const ESPRESSIVO_RUNTIME_ROOT = 'espressivo-runtime';
 export const ESPRESSIVO_PROJECT_STATE_DIR = '.espressivo';
+export const ESPRESSIVO_ACTIVE_SCORE_STATE_PATH = 'work/active-score.json';
 export const ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE = 'espressivo.scorePreview';
 export const ESPRESSIVO_PREVIEW_API_ORIGIN = 'http://127.0.0.1:4174';
 export const ESPRESSIVO_PREVIEW_APP_ORIGIN = 'http://127.0.0.1:5173';
 export const ESPRESSIVO_RUNTIME_MAIN_CHANNEL = 'espressivoRuntime';
 
 export type EspressivoRuntimeStatus = 'stopped' | 'starting' | 'running' | 'failed';
+export type EspressivoPreviewStatus = 'idle' | 'rendering' | 'ready' | 'validation-error' | 'render-error';
 
 export interface IEspressivoRuntimeState {
 	readonly status: EspressivoRuntimeStatus;
@@ -21,6 +23,41 @@ export interface IEspressivoRuntimeState {
 	readonly previewApiOrigin: string;
 	readonly pid: number | undefined;
 	readonly message: string;
+}
+
+export interface IEspressivoPreviewState {
+	readonly type: 'state';
+	readonly status: EspressivoPreviewStatus;
+	readonly input: string;
+	readonly svgUrl: string;
+	readonly pagesUrl: string;
+	readonly updatedAt: string | null;
+	readonly message: string;
+	readonly error: string | null;
+	readonly changedMeasures: readonly number[];
+	readonly changedMeasureIds: readonly string[];
+	readonly canUndo: boolean;
+	readonly canRedo: boolean;
+	readonly renderId: number;
+}
+
+export interface IEspressivoActiveScoreState {
+	readonly activeKern: string;
+	readonly activeKernAbsolute: string;
+	readonly previewRuntime: string;
+	readonly updatedAt: string;
+}
+
+export interface IEspressivoFocusResult {
+	readonly measures: readonly number[];
+	readonly changedMeasureIds: readonly string[];
+	readonly previewState: IEspressivoPreviewState;
+}
+
+export interface IEspressivoRuntimeResult<T> {
+	readonly ok: boolean;
+	readonly message: string;
+	readonly data?: T;
 }
 
 export const enum EspressivoCommandId {

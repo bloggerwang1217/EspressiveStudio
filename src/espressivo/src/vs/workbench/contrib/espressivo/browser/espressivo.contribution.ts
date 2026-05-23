@@ -8,7 +8,8 @@ import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
-import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_PRODUCT_NAME, ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE } from '../../../../platform/espressivo/common/espressivo.js';
+import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
+import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_PRODUCT_NAME, ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE, type IEspressivoRuntimeResult } from '../../../../platform/espressivo/common/espressivo.js';
 import { IEspressivoRuntimeService } from '../../../../platform/espressivo/common/espressivoRuntime.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
@@ -131,10 +132,25 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 			});
 		}
 
-		run(accessor: ServicesAccessor): void {
+		run(accessor: ServicesAccessor, ...args: unknown[]): void {
 			if (id === EspressivoCommandId.OpenScorePreview) {
 				void accessor.get(IEspressivoRuntimeService).start();
 				openEspressivoScorePreview(accessor.get(IWebviewWorkbenchService));
+				return;
+			}
+
+			if (id === EspressivoCommandId.UndoScoreEdit) {
+				void showRuntimeResult(accessor.get(INotificationService), accessor.get(IEspressivoRuntimeService).undoScoreEdit());
+				return;
+			}
+
+			if (id === EspressivoCommandId.RedoScoreEdit) {
+				void showRuntimeResult(accessor.get(INotificationService), accessor.get(IEspressivoRuntimeService).redoScoreEdit());
+				return;
+			}
+
+			if (id === EspressivoCommandId.FocusMeasure) {
+				void focusMeasure(accessor, args);
 				return;
 			}
 
@@ -142,6 +158,52 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 			notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${status}`);
 		}
 	});
+}
+
+async function focusMeasure(accessor: ServicesAccessor, args: readonly unknown[]): Promise<void> {
+	const notificationService = accessor.get(INotificationService);
+	const measureArg = args.find(arg => typeof arg === 'number' || typeof arg === 'string');
+	let measures = parseMeasures(measureArg);
+
+	if (measures.length === 0) {
+		const input = await accessor.get(IQuickInputService).input({
+			placeHolder: localize('espressivo.focusMeasure.placeholder', 'Measure number, for example 12 or 12, 13'),
+			prompt: localize('espressivo.focusMeasure.prompt', 'Focus rendered score measures')
+		});
+
+		measures = parseMeasures(input);
+	}
+
+	if (measures.length === 0) {
+		return;
+	}
+
+	await showRuntimeResult(notificationService, accessor.get(IEspressivoRuntimeService).focusMeasures(measures));
+}
+
+function parseMeasures(value: unknown): number[] {
+	if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+		return [value];
+	}
+
+	if (typeof value !== 'string') {
+		return [];
+	}
+
+	return value
+		.split(/[\s,]+/)
+		.map(candidate => Number(candidate.trim()))
+		.filter(candidate => Number.isInteger(candidate) && candidate > 0);
+}
+
+async function showRuntimeResult<T>(notificationService: INotificationService, resultPromise: Promise<IEspressivoRuntimeResult<T>>): Promise<void> {
+	const result = await resultPromise;
+	if (result.ok) {
+		notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${result.message}`);
+		return;
+	}
+
+	notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${result.message}`);
 }
 
 function openEspressivoScorePreview(webviewWorkbenchService: IWebviewWorkbenchService): void {
