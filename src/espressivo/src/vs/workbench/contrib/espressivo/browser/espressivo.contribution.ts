@@ -3,15 +3,23 @@
  *  Licensed under the MIT License. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Disposable } from '../../../../base/common/lifecycle.js';
+import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { EspressivoCommandId, ESPRESSIVO_PRODUCT_NAME } from '../../../../platform/espressivo/common/espressivo.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
+import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
+import { WebviewContentPurpose } from '../../webview/browser/webview.js';
+import { type WebviewInput } from '../../webviewPanel/browser/webviewEditorInput.js';
+import { IWebviewWorkbenchService } from '../../webviewPanel/browser/webviewWorkbenchService.js';
 
 const ESPRESSIVO_CATEGORY = localize2('espressivo.category', 'Espressivo');
+const ESPRESSIVO_SCORE_PREVIEW_TITLE = localize('espressivo.scorePreview.title', 'Espressivo Score Preview');
+const ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE = 'espressivo.scorePreview';
+
+let scorePreviewInput: WebviewInput | undefined;
 
 const ESPRESSIVO_ACTIONS = [
 	{
@@ -94,6 +102,14 @@ const ESPRESSIVO_ACTIONS = [
 export class EspressivoCoreContribution extends Disposable implements IWorkbenchContribution {
 
 	static readonly ID = 'workbench.contrib.espressivo.core';
+
+	constructor(
+		@IWebviewWorkbenchService webviewWorkbenchService: IWebviewWorkbenchService
+	) {
+		super();
+
+		openEspressivoScorePreview(webviewWorkbenchService);
+	}
 }
 
 function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIONS[number]) {
@@ -109,10 +125,106 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 		}
 
 		run(accessor: ServicesAccessor): void {
+			if (id === EspressivoCommandId.OpenScorePreview) {
+				openEspressivoScorePreview(accessor.get(IWebviewWorkbenchService));
+				return;
+			}
+
 			const notificationService = accessor.get(INotificationService);
 			notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${status}`);
 		}
 	});
+}
+
+function openEspressivoScorePreview(webviewWorkbenchService: IWebviewWorkbenchService): void {
+	if (scorePreviewInput && !scorePreviewInput.isDisposed()) {
+		webviewWorkbenchService.revealWebview(scorePreviewInput, ACTIVE_GROUP, false);
+		return;
+	}
+
+	const input = webviewWorkbenchService.openWebview(
+		{
+			providedViewType: ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE,
+			title: ESPRESSIVO_SCORE_PREVIEW_TITLE,
+			options: {
+				purpose: WebviewContentPurpose.CustomEditor,
+				retainContextWhenHidden: true,
+				tryRestoreScrollPosition: true
+			},
+			contentOptions: {},
+			extension: undefined
+		},
+		ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE,
+		ESPRESSIVO_SCORE_PREVIEW_TITLE,
+		undefined,
+		{ group: ACTIVE_GROUP, preserveFocus: false }
+	);
+
+	scorePreviewInput = input;
+
+	const disposables = new DisposableStore();
+	disposables.add(input.onWillDispose(() => {
+		disposables.dispose();
+		if (scorePreviewInput === input) {
+			scorePreviewInput = undefined;
+		}
+	}));
+
+	input.webview.setHtml(getEspressivoScorePreviewHtml());
+}
+
+function getEspressivoScorePreviewHtml(): string {
+	return /* html */ `<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>${ESPRESSIVO_SCORE_PREVIEW_TITLE}</title>
+		<style>
+			html,
+			body {
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				background: var(--vscode-editor-background);
+				color: var(--vscode-editor-foreground);
+				font-family: var(--vscode-font-family);
+			}
+
+			body {
+				display: grid;
+				place-items: center;
+			}
+
+			main {
+				width: min(760px, calc(100vw - 64px));
+				border: 1px solid var(--vscode-panel-border);
+				background: var(--vscode-sideBar-background);
+				padding: 28px;
+			}
+
+			h1 {
+				margin: 0 0 12px;
+				font-size: 22px;
+				font-weight: 600;
+			}
+
+			p {
+				margin: 0;
+				color: var(--vscode-descriptionForeground);
+				font-size: 13px;
+				line-height: 1.55;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>${ESPRESSIVO_SCORE_PREVIEW_TITLE}</h1>
+			<p>Core workbench surface is active. Runtime-backed notation rendering will mount here.</p>
+		</main>
+	</body>
+</html>`;
 }
 
 ESPRESSIVO_ACTIONS.forEach(registerEspressivoAction);
