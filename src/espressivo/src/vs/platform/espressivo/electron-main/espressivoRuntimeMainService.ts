@@ -46,11 +46,12 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 			return this.state;
 		}
 
+		const startScript = this.resolveStartScript(roots.previewAppRoot);
 		const npmCommand = isWindows ? 'npm.cmd' : 'npm';
 		this.state = this.createState('starting', roots.runtimeRoot, roots.previewAppRoot, undefined, 'Starting runtime');
 
 		try {
-			const child = spawn(npmCommand, ['run', 'start'], {
+			const child = spawn(npmCommand, ['run', startScript], {
 				cwd: roots.previewAppRoot,
 				env: {
 					...process.env,
@@ -75,8 +76,8 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 				}
 			});
 
-			this.state = this.createState('running', roots.runtimeRoot, roots.previewAppRoot, child.pid, 'Runtime process started');
-			this.logService.info(`[Espressivo] Runtime process started: pid=${child.pid}, cwd=${roots.previewAppRoot}`);
+			this.state = this.createState('running', roots.runtimeRoot, roots.previewAppRoot, child.pid, `Runtime process started with npm run ${startScript}`);
+			this.logService.info(`[Espressivo] Runtime process started: pid=${child.pid}, script=${startScript}, cwd=${roots.previewAppRoot}`);
 			return this.state;
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -116,6 +117,14 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 		}
 
 		return undefined;
+	}
+
+	private resolveStartScript(previewAppRoot: string): 'start' | 'start:production' {
+		if (existsSync(join(previewAppRoot, 'dist', 'index.html'))) {
+			return 'start:production';
+		}
+
+		return 'start';
 	}
 
 	private createState(

@@ -20,6 +20,27 @@ if [[ -d "${ESPRESSIVO_RUNTIME_SOURCE}" ]]; then
   rm -rf \
     vscode/resources/app/espressivo-runtime/.git \
     vscode/resources/app/espressivo-runtime/node_modules
+
+  espressivoPreviewApp="vscode/resources/app/espressivo-runtime/preview-app"
+  espressivoPreviewPackage="${espressivoPreviewApp}/package.json"
+  if [[ -f "${espressivoPreviewPackage}" ]]; then
+    node - "${espressivoPreviewPackage}" <<'NODE'
+const fs = require('fs');
+const packagePath = process.argv[2];
+const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+pkg.scripts = {
+  ...pkg.scripts,
+  build: pkg.scripts?.build ?? 'vite build',
+  preview: pkg.scripts?.preview ?? 'vite preview --host 127.0.0.1 --port 5173 --strictPort',
+  'start:production': pkg.scripts?.['start:production'] ?? 'concurrently -n server,preview -c cyan,magenta "npm run server" "npm run preview"',
+};
+fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
+NODE
+
+    if [[ -d "${espressivoPreviewApp}/node_modules" && ! -f "${espressivoPreviewApp}/dist/index.html" ]]; then
+      npm --prefix "${espressivoPreviewApp}" run build
+    fi
+  fi
 fi
 
 cp -f LICENSE vscode/LICENSE.txt
