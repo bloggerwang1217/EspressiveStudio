@@ -7,9 +7,9 @@ on:
       - publish-insider
 
 env:
-  APP_NAME: VSCodium
-  ASSETS_REPOSITORY: ${{ github.repository }}-insiders
-  BINARY_NAME: codium-insiders
+  APP_NAME: EspressivoStudio
+  ASSETS_REPOSITORY: ${{ github.repository }}
+  BINARY_NAME: espressivo-studio-insiders
   GH_REPO_PATH: ${{ github.repository }}
   GITHUB_BRANCH: insider
   ORG_NAME: ${{ github.repository_owner }}
@@ -230,8 +230,8 @@ jobs:
       run:
         shell: bash
     env:
-      APP_IDENTIFIER: VSCodium.VSCodium.Insiders
-      ASSETS_REPOSITORY: vscodium-insiders
+      APP_IDENTIFIER: EspressivoStudio.EspressivoStudio.Insiders
+      ASSETS_REPOSITORY: ${{ github.repository }}
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

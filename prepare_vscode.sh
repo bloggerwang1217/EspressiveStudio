@@ -9,6 +9,20 @@ else
   cp -rp src/stable/* vscode/
 fi
 
+if [[ -d "src/espressivo" ]]; then
+  cp -rp src/espressivo/* vscode/
+fi
+
+ESPRESSIVO_RUNTIME_SOURCE="${ESPRESSIVO_RUNTIME_SOURCE:-../espress.}"
+if [[ -d "${ESPRESSIVO_RUNTIME_SOURCE}" ]]; then
+  mkdir -p vscode/resources/app/espressivo-runtime
+  cp -Rp "${ESPRESSIVO_RUNTIME_SOURCE}/." vscode/resources/app/espressivo-runtime/
+  rm -rf \
+    vscode/resources/app/espressivo-runtime/.git \
+    vscode/resources/app/espressivo-runtime/node_modules \
+    vscode/resources/app/espressivo-runtime/preview-app/node_modules
+fi
+
 cp -f LICENSE vscode/LICENSE.txt
 
 cd vscode || { echo "'vscode' dir not found"; exit 1; }
@@ -36,29 +50,29 @@ setpath_json() {
   set -x
 }
 
-setpath "product" "checksumFailMoreInfoUrl" "https://go.microsoft.com/fwlink/?LinkId=828886"
-setpath "product" "documentationUrl" "https://go.microsoft.com/fwlink/?LinkID=533484#vscode"
+setpath "product" "checksumFailMoreInfoUrl" "https://github.com/${GH_REPO_PATH}/issues/new"
+setpath "product" "documentationUrl" "https://github.com/${GH_REPO_PATH}/blob/master/docs/espressivo-studio-vscodium-spec.md"
 setpath_json "product" "extensionsGallery" '{"serviceUrl": "https://open-vsx.org/vscode/gallery", "itemUrl": "https://open-vsx.org/vscode/item", "latestUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest", "controlUrl": "https://raw.githubusercontent.com/EclipseFdn/publish-extensions/refs/heads/master/extension-control/extensions.json"}'
 
-setpath "product" "introductoryVideosUrl" "https://go.microsoft.com/fwlink/?linkid=832146"
-setpath "product" "keyboardShortcutsUrlLinux" "https://go.microsoft.com/fwlink/?linkid=832144"
-setpath "product" "keyboardShortcutsUrlMac" "https://go.microsoft.com/fwlink/?linkid=832143"
-setpath "product" "keyboardShortcutsUrlWin" "https://go.microsoft.com/fwlink/?linkid=832145"
-setpath "product" "licenseUrl" "https://github.com/VSCodium/vscodium/blob/master/LICENSE"
+setpath "product" "introductoryVideosUrl" ""
+setpath "product" "keyboardShortcutsUrlLinux" "https://github.com/${GH_REPO_PATH}/blob/master/docs/usage.md"
+setpath "product" "keyboardShortcutsUrlMac" "https://github.com/${GH_REPO_PATH}/blob/master/docs/usage.md"
+setpath "product" "keyboardShortcutsUrlWin" "https://github.com/${GH_REPO_PATH}/blob/master/docs/usage.md"
+setpath "product" "licenseUrl" "https://github.com/${GH_REPO_PATH}/blob/master/LICENSE"
 setpath_json "product" "linkProtectionTrustedDomains" '["https://open-vsx.org"]'
-setpath "product" "releaseNotesUrl" "https://go.microsoft.com/fwlink/?LinkID=533483#vscode"
-setpath "product" "reportIssueUrl" "https://github.com/VSCodium/vscodium/issues/new"
-setpath "product" "requestFeatureUrl" "https://go.microsoft.com/fwlink/?LinkID=533482"
-setpath "product" "tipsAndTricksUrl" "https://go.microsoft.com/fwlink/?linkid=852118"
-setpath "product" "twitterUrl" "https://go.microsoft.com/fwlink/?LinkID=533687"
+setpath "product" "releaseNotesUrl" "https://github.com/${GH_REPO_PATH}/releases"
+setpath "product" "reportIssueUrl" "https://github.com/${GH_REPO_PATH}/issues/new"
+setpath "product" "requestFeatureUrl" "https://github.com/${GH_REPO_PATH}/issues/new"
+setpath "product" "tipsAndTricksUrl" "https://github.com/${GH_REPO_PATH}/blob/master/docs/getting-started.md"
+setpath "product" "twitterUrl" ""
 
 if [[ "${DISABLE_UPDATE}" != "yes" ]]; then
-  setpath "product" "updateUrl" "https://raw.githubusercontent.com/VSCodium/versions/refs/heads/master"
+  setpath "product" "updateUrl" "https://raw.githubusercontent.com/${ORG_NAME}/versions/refs/heads/master"
 
   if [[ "${VSCODE_QUALITY}" == "insider" ]]; then
-    setpath "product" "downloadUrl" "https://github.com/VSCodium/vscodium-insiders/releases"
+    setpath "product" "downloadUrl" "https://github.com/${ASSETS_REPOSITORY}/releases"
   else
-    setpath "product" "downloadUrl" "https://github.com/VSCodium/vscodium/releases"
+    setpath "product" "downloadUrl" "https://github.com/${ASSETS_REPOSITORY}/releases"
   fi
 
   # if [[ "${OS_NAME}" == "windows" ]]; then
@@ -67,60 +81,61 @@ if [[ "${DISABLE_UPDATE}" != "yes" ]]; then
 fi
 
 if [[ "${VSCODE_QUALITY}" == "insider" ]]; then
-  setpath "product" "nameShort" "VSCodium - Insiders"
-  setpath "product" "nameLong" "VSCodium - Insiders"
-  setpath "product" "applicationName" "codium-insiders"
-  setpath "product" "dataFolderName" ".vscodium-insiders"
-  setpath "product" "linuxIconName" "vscodium-insiders"
+  setpath "product" "nameShort" "Espressivo Studio - Insiders"
+  setpath "product" "nameLong" "Espressivo Studio - Insiders"
+  setpath "product" "applicationName" "espressivo-studio-insiders"
+  setpath "product" "dataFolderName" ".espressivo-studio-insiders"
+  setpath "product" "linuxIconName" "espressivo-studio-insiders"
   setpath "product" "quality" "insider"
-  setpath "product" "urlProtocol" "vscodium-insiders"
-  setpath "product" "serverApplicationName" "codium-server-insiders"
-  setpath "product" "serverDataFolderName" ".vscodium-server-insiders"
-  setpath "product" "darwinBundleIdentifier" "com.vscodium.VSCodiumInsiders"
-  setpath "product" "win32AppUserModelId" "VSCodium.VSCodiumInsiders"
-  setpath "product" "win32DirName" "VSCodium Insiders"
-  setpath "product" "win32MutexName" "vscodiuminsiders"
-  setpath "product" "win32NameVersion" "VSCodium Insiders"
-  setpath "product" "win32RegValueName" "VSCodiumInsiders"
-  setpath "product" "win32ShellNameShort" "VSCodium Insiders"
-  setpath "product" "win32AppId" "{{EF35BB36-FA7E-4BB9-B7DA-D1E09F2DA9C9}"
-  setpath "product" "win32x64AppId" "{{B2E0DDB2-120E-4D34-9F7E-8C688FF839A2}"
-  setpath "product" "win32arm64AppId" "{{44721278-64C6-4513-BC45-D48E07830599}"
-  setpath "product" "win32UserAppId" "{{ED2E5618-3E7E-4888-BF3C-A6CCC84F586F}"
-  setpath "product" "win32x64UserAppId" "{{20F79D0D-A9AC-4220-9A81-CE675FFB6B41}"
-  setpath "product" "win32arm64UserAppId" "{{2E362F92-14EA-455A-9ABD-3E656BBBFE71}"
-  setpath "product" "tunnelApplicationName" "codium-insiders-tunnel"
-  setpath "product" "win32TunnelServiceMutex" "vscodiuminsiders-tunnelservice"
-  setpath "product" "win32TunnelMutex" "vscodiuminsiders-tunnel"
-  setpath "product" "win32ContextMenu.x64.clsid" "90AAD229-85FD-43A3-B82D-8598A88829CF"
-  setpath "product" "win32ContextMenu.arm64.clsid" "7544C31C-BDBF-4DDF-B15E-F73A46D6723D"
+  setpath "product" "urlProtocol" "espressivo-studio-insiders"
+  setpath "product" "serverApplicationName" "espressivo-studio-server-insiders"
+  setpath "product" "serverDataFolderName" ".espressivo-studio-server-insiders"
+  setpath "product" "darwinBundleIdentifier" "app.espressivo.studio.insiders"
+  setpath "product" "win32AppUserModelId" "EspressivoStudio.EspressivoStudioInsiders"
+  setpath "product" "win32DirName" "Espressivo Studio Insiders"
+  setpath "product" "win32MutexName" "espressivostudioinsiders"
+  setpath "product" "win32NameVersion" "Espressivo Studio Insiders"
+  setpath "product" "win32RegValueName" "EspressivoStudioInsiders"
+  setpath "product" "win32ShellNameShort" "Espressivo Studio Insiders"
+  setpath "product" "win32AppId" "{{87D98B40-AA56-4AAB-92B7-934998EB2311}"
+  setpath "product" "win32x64AppId" "{{D5AF55A3-8002-4A8D-9AC6-861DEAB0FD75}"
+  setpath "product" "win32arm64AppId" "{{F0B74F82-00E7-4F12-8220-12ACB9A5715C}"
+  setpath "product" "win32UserAppId" "{{1F4C5616-069C-40E8-8A96-BF9D7A7AD92A}"
+  setpath "product" "win32x64UserAppId" "{{00B957A1-DE82-48CD-86CB-9FE79D47B113}"
+  setpath "product" "win32arm64UserAppId" "{{C6A5407F-4A72-4FB8-B86A-42B127C435EC}"
+  setpath "product" "tunnelApplicationName" "espressivo-studio-tunnel-insiders"
+  setpath "product" "win32TunnelServiceMutex" "espressivostudioinsiders-tunnelservice"
+  setpath "product" "win32TunnelMutex" "espressivostudioinsiders-tunnel"
+  setpath "product" "win32ContextMenu.x64.clsid" "15802CEC-F260-401A-98ED-DDC5E077BF71"
+  setpath "product" "win32ContextMenu.arm64.clsid" "C1B4C2A3-F214-434A-9B86-00C6BC07869E"
 else
-  setpath "product" "nameShort" "VSCodium"
-  setpath "product" "nameLong" "VSCodium"
-  setpath "product" "applicationName" "codium"
-  setpath "product" "linuxIconName" "vscodium"
+  setpath "product" "nameShort" "Espressivo Studio"
+  setpath "product" "nameLong" "Espressivo Studio"
+  setpath "product" "applicationName" "espressivo-studio"
+  setpath "product" "dataFolderName" ".espressivo-studio"
+  setpath "product" "linuxIconName" "espressivo-studio"
   setpath "product" "quality" "stable"
-  setpath "product" "urlProtocol" "vscodium"
-  setpath "product" "serverApplicationName" "codium-server"
-  setpath "product" "serverDataFolderName" ".vscodium-server"
-  setpath "product" "darwinBundleIdentifier" "com.vscodium"
-  setpath "product" "win32AppUserModelId" "VSCodium.VSCodium"
-  setpath "product" "win32DirName" "VSCodium"
-  setpath "product" "win32MutexName" "vscodium"
-  setpath "product" "win32NameVersion" "VSCodium"
-  setpath "product" "win32RegValueName" "VSCodium"
-  setpath "product" "win32ShellNameShort" "VSCodium"
-  setpath "product" "win32AppId" "{{763CBF88-25C6-4B10-952F-326AE657F16B}"
-  setpath "product" "win32x64AppId" "{{88DA3577-054F-4CA1-8122-7D820494CFFB}"
-  setpath "product" "win32arm64AppId" "{{67DEE444-3D04-4258-B92A-BC1F0FF2CAE4}"
-  setpath "product" "win32UserAppId" "{{0FD05EB4-651E-4E78-A062-515204B47A3A}"
-  setpath "product" "win32x64UserAppId" "{{2E1F05D1-C245-4562-81EE-28188DB6FD17}"
-  setpath "product" "win32arm64UserAppId" "{{57FD70A5-1B8D-4875-9F40-C5553F094828}"
-  setpath "product" "tunnelApplicationName" "codium-tunnel"
-  setpath "product" "win32TunnelServiceMutex" "vscodium-tunnelservice"
-  setpath "product" "win32TunnelMutex" "vscodium-tunnel"
-  setpath "product" "win32ContextMenu.x64.clsid" "D910D5E6-B277-4F4A-BDC5-759A34EEE25D"
-  setpath "product" "win32ContextMenu.arm64.clsid" "4852FC55-4A84-4EA1-9C86-D53BE3DF83C0"
+  setpath "product" "urlProtocol" "espressivo-studio"
+  setpath "product" "serverApplicationName" "espressivo-studio-server"
+  setpath "product" "serverDataFolderName" ".espressivo-studio-server"
+  setpath "product" "darwinBundleIdentifier" "app.espressivo.studio"
+  setpath "product" "win32AppUserModelId" "EspressivoStudio.EspressivoStudio"
+  setpath "product" "win32DirName" "Espressivo Studio"
+  setpath "product" "win32MutexName" "espressivostudio"
+  setpath "product" "win32NameVersion" "Espressivo Studio"
+  setpath "product" "win32RegValueName" "EspressivoStudio"
+  setpath "product" "win32ShellNameShort" "Espressivo Studio"
+  setpath "product" "win32AppId" "{{4B98C393-E3C1-43FF-B322-A3EB9E2D11F0}"
+  setpath "product" "win32x64AppId" "{{B7F026E7-FBCF-457F-B773-5DFA1A763F52}"
+  setpath "product" "win32arm64AppId" "{{AA9CB159-2F8C-4D83-A6EE-B62B2849FA56}"
+  setpath "product" "win32UserAppId" "{{124836B0-2ED4-4DAF-8853-0B67EEE4A0FF}"
+  setpath "product" "win32x64UserAppId" "{{A919ECCD-93A5-4E20-B1D1-DEE59D2EC4DB}"
+  setpath "product" "win32arm64UserAppId" "{{6746DC40-27F6-47CA-9711-3126BD5B7CD2}"
+  setpath "product" "tunnelApplicationName" "espressivo-studio-tunnel"
+  setpath "product" "win32TunnelServiceMutex" "espressivostudio-tunnelservice"
+  setpath "product" "win32TunnelMutex" "espressivostudio-tunnel"
+  setpath "product" "win32ContextMenu.x64.clsid" "975A6DE5-8067-4A81-BC44-7C13C014F956"
+  setpath "product" "win32ContextMenu.arm64.clsid" "8B3E6594-C531-44FC-8541-CF6B8D890222"
 fi
 
 setpath_json "product" "tunnelApplicationConfig" '{}'
@@ -182,6 +197,12 @@ for file in ../patches/user/*.patch; do
     apply_patch "${file}"
   fi
 done
+
+espressivoWorkbenchMain="src/vs/workbench/workbench.common.main.ts"
+espressivoContributionImport="import './contrib/espressivo/browser/espressivo.contribution.js';"
+if [[ -f "${espressivoWorkbenchMain}" ]] && ! grep -Fq "${espressivoContributionImport}" "${espressivoWorkbenchMain}"; then
+  printf '\n%s\n' "${espressivoContributionImport}" >> "${espressivoWorkbenchMain}"
+fi
 # }}}
 
 set -x
@@ -235,16 +256,16 @@ cp package.json{,.bak}
 
 setpath "package" "version" "${RELEASE_VERSION%-insider}"
 
-replace 's|Microsoft Corporation|VSCodium|' package.json
+replace 's|Microsoft Corporation|Espressivo|' package.json
 
 cp resources/server/manifest.json{,.bak}
 
 if [[ "${VSCODE_QUALITY}" == "insider" ]]; then
-  setpath "resources/server/manifest" "name" "VSCodium - Insiders"
-  setpath "resources/server/manifest" "short_name" "VSCodium - Insiders"
+  setpath "resources/server/manifest" "name" "Espressivo Studio - Insiders"
+  setpath "resources/server/manifest" "short_name" "Espressivo Studio - Insiders"
 else
-  setpath "resources/server/manifest" "name" "VSCodium"
-  setpath "resources/server/manifest" "short_name" "VSCodium"
+  setpath "resources/server/manifest" "name" "Espressivo Studio"
+  setpath "resources/server/manifest" "short_name" "Espressivo Studio"
 fi
 
 # announcements
@@ -252,46 +273,49 @@ replace "s|\\[\\/\\* BUILTIN_ANNOUNCEMENTS \\*\\/\\]|$( tr -d '\n' < ../announce
 
 ../undo_telemetry.sh
 
-replace 's|Microsoft Corporation|VSCodium|' build/lib/electron.ts
-replace 's|([0-9]) Microsoft|\1 VSCodium|' build/lib/electron.ts
+replace 's|Microsoft Corporation|Espressivo|' build/lib/electron.ts
+replace 's|([0-9]) Microsoft|\1 Espressivo|' build/lib/electron.ts
 
 if [[ "${OS_NAME}" == "linux" ]]; then
   # microsoft adds their apt repo to sources
   # unless the app name is code-oss
-  # as we are renaming the application to vscodium
+  # as we are renaming the application to Espressivo Studio
   # we need to edit a line in the post install template
   if [[ "${VSCODE_QUALITY}" == "insider" ]]; then
-    sed -i "s/code-oss/codium-insiders/" resources/linux/debian/postinst.template
+    sed -i "s/code-oss/espressivo-studio-insiders/" resources/linux/debian/postinst.template
   else
-    sed -i "s/code-oss/codium/" resources/linux/debian/postinst.template
+    sed -i "s/code-oss/espressivo-studio/" resources/linux/debian/postinst.template
   fi
 
   # fix the packages metadata
   # code.appdata.xml
-  sed -i 's|Visual Studio Code|VSCodium|g' resources/linux/code.appdata.xml
-  sed -i 's|https://code.visualstudio.com/docs/setup/linux|https://github.com/VSCodium/vscodium#download-install|' resources/linux/code.appdata.xml
-  sed -i 's|https://code.visualstudio.com/home/home-screenshot-linux-lg.png|https://vscodium.com/img/vscodium.png|' resources/linux/code.appdata.xml
-  sed -i 's|https://code.visualstudio.com|https://vscodium.com|' resources/linux/code.appdata.xml
+  sed -i 's|Visual Studio Code|Espressivo Studio|g' resources/linux/code.appdata.xml
+  sed -i 's|VSCodium|Espressivo Studio|g' resources/linux/code.appdata.xml
+  sed -i "s|https://code.visualstudio.com/docs/setup/linux|https://github.com/${GH_REPO_PATH}#download-install|" resources/linux/code.appdata.xml
+  sed -i "s|https://code.visualstudio.com/home/home-screenshot-linux-lg.png|https://github.com/${GH_REPO_PATH}|" resources/linux/code.appdata.xml
+  sed -i "s|https://code.visualstudio.com|https://github.com/${GH_REPO_PATH}|" resources/linux/code.appdata.xml
+  sed -i "s|https://www.vscodium.com|https://github.com/${GH_REPO_PATH}|g" resources/linux/code.appdata.xml
+  sed -i 's|Code editing. Redefined.|AI native symbolic music arrangement workspace.|' resources/linux/code.appdata.xml
 
   # control.template
-  sed -i 's|Microsoft Corporation <vscode-linux@microsoft.com>|VSCodium Team https://github.com/VSCodium/vscodium/graphs/contributors|'  resources/linux/debian/control.template
-  sed -i 's|Visual Studio Code|VSCodium|g' resources/linux/debian/control.template
-  sed -i 's|https://code.visualstudio.com/docs/setup/linux|https://github.com/VSCodium/vscodium#download-install|' resources/linux/debian/control.template
-  sed -i 's|https://code.visualstudio.com|https://vscodium.com|' resources/linux/debian/control.template
+  sed -i "s|Microsoft Corporation <vscode-linux@microsoft.com>|Espressivo https://github.com/${GH_REPO_PATH}/graphs/contributors|"  resources/linux/debian/control.template
+  sed -i 's|Visual Studio Code|Espressivo Studio|g' resources/linux/debian/control.template
+  sed -i "s|https://code.visualstudio.com/docs/setup/linux|https://github.com/${GH_REPO_PATH}#download-install|" resources/linux/debian/control.template
+  sed -i "s|https://code.visualstudio.com|https://github.com/${GH_REPO_PATH}|" resources/linux/debian/control.template
 
   # code.spec.template
-  sed -i 's|Microsoft Corporation|VSCodium Team|' resources/linux/rpm/code.spec.template
-  sed -i 's|Visual Studio Code Team <vscode-linux@microsoft.com>|VSCodium Team https://github.com/VSCodium/vscodium/graphs/contributors|' resources/linux/rpm/code.spec.template
-  sed -i 's|Visual Studio Code|VSCodium|' resources/linux/rpm/code.spec.template
-  sed -i 's|https://code.visualstudio.com/docs/setup/linux|https://github.com/VSCodium/vscodium#download-install|' resources/linux/rpm/code.spec.template
-  sed -i 's|https://code.visualstudio.com|https://vscodium.com|' resources/linux/rpm/code.spec.template
+  sed -i 's|Microsoft Corporation|Espressivo|' resources/linux/rpm/code.spec.template
+  sed -i "s|Visual Studio Code Team <vscode-linux@microsoft.com>|Espressivo https://github.com/${GH_REPO_PATH}/graphs/contributors|" resources/linux/rpm/code.spec.template
+  sed -i 's|Visual Studio Code|Espressivo Studio|' resources/linux/rpm/code.spec.template
+  sed -i "s|https://code.visualstudio.com/docs/setup/linux|https://github.com/${GH_REPO_PATH}#download-install|" resources/linux/rpm/code.spec.template
+  sed -i "s|https://code.visualstudio.com|https://github.com/${GH_REPO_PATH}|" resources/linux/rpm/code.spec.template
 
   # snapcraft.yaml
-  sed -i 's|Visual Studio Code|VSCodium|' resources/linux/rpm/code.spec.template
+  sed -i 's|Visual Studio Code|Espressivo Studio|' resources/linux/rpm/code.spec.template
 elif [[ "${OS_NAME}" == "windows" ]]; then
   # code.iss
-  sed -i 's|https://code.visualstudio.com|https://vscodium.com|' build/win32/code.iss
-  sed -i 's|Microsoft Corporation|VSCodium|' build/win32/code.iss
+  sed -i "s|https://code.visualstudio.com|https://github.com/${GH_REPO_PATH}|" build/win32/code.iss
+  sed -i 's|Microsoft Corporation|Espressivo|' build/win32/code.iss
 fi
 
 cd ..
