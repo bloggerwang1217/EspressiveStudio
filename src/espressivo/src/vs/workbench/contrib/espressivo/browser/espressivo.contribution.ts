@@ -256,29 +256,59 @@ function getEspressivoScorePreviewHtml(): string {
 			id="runtime"
 			class="runtime-frame"
 			title="${ESPRESSIVO_SCORE_PREVIEW_TITLE}"
-			src="${ESPRESSIVO_PREVIEW_APP_ORIGIN}"
 			sandbox="allow-scripts allow-same-origin"
 		></iframe>
 		<div id="status" class="status">
 			<div class="status-card">
 				<p class="status-title">${ESPRESSIVO_SCORE_PREVIEW_TITLE}</p>
-				<p class="status-detail" id="status-detail">Connecting to ${ESPRESSIVO_PREVIEW_APP_ORIGIN}</p>
+				<p class="status-detail" id="status-detail">Starting preview runtime</p>
 			</div>
 		</div>
 		<script nonce="${nonce}">
 			const frame = document.getElementById('runtime');
 			const status = document.getElementById('status');
 			const statusDetail = document.getElementById('status-detail');
+			const previewApiOrigin = '${ESPRESSIVO_PREVIEW_API_ORIGIN}';
+			const previewAppOrigin = '${ESPRESSIVO_PREVIEW_APP_ORIGIN}';
+			let mounted = false;
+			let attempts = 0;
+
+			function setStatus(message) {
+				statusDetail.textContent = message;
+			}
 
 			frame.addEventListener('load', () => {
 				status.classList.add('loaded');
 			});
 
-			setTimeout(() => {
-				if (!status.classList.contains('loaded')) {
-					statusDetail.textContent = 'Preview runtime unavailable at ${ESPRESSIVO_PREVIEW_APP_ORIGIN}';
+			async function waitForRuntime() {
+				if (mounted) {
+					return;
 				}
-			}, 1600);
+
+				attempts += 1;
+
+				try {
+					const stateResponse = await fetch(previewApiOrigin + '/state', { cache: 'no-store' });
+					if (!stateResponse.ok) {
+						throw new Error('Runtime state returned HTTP ' + stateResponse.status);
+					}
+
+					const state = await stateResponse.json();
+					setStatus(state.message ? 'Runtime: ' + state.message : 'Runtime is ready');
+
+					await fetch(previewAppOrigin, { cache: 'no-store', mode: 'no-cors' });
+					mounted = true;
+					setStatus('Opening score preview');
+					frame.src = previewAppOrigin;
+				} catch (error) {
+					const retryDelay = Math.min(3000, 700 + attempts * 250);
+					setStatus('Waiting for preview runtime at ' + previewAppOrigin);
+					setTimeout(waitForRuntime, retryDelay);
+				}
+			}
+
+			waitForRuntime();
 		</script>
 	</body>
 </html>`;
