@@ -5,6 +5,7 @@
 
 import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
 import { Schemas } from '../../../../base/common/network.js';
+import { URI } from '../../../../base/common/uri.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
@@ -14,7 +15,7 @@ import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_
 import { IEspressivoRuntimeService } from '../../../../platform/espressivo/common/espressivoRuntime.js';
 import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
+import { ACTIVE_GROUP, IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
 import { WebviewContentPurpose } from '../../webview/browser/webview.js';
 import { type WebviewInput } from '../../webviewPanel/browser/webviewEditorInput.js';
 import { IWebviewWorkbenchService } from '../../webviewPanel/browser/webviewWorkbenchService.js';
@@ -157,6 +158,11 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 				return;
 			}
 
+			if (id === EspressivoCommandId.OpenSourceScore) {
+				void openSourceScore(accessor);
+				return;
+			}
+
 			const notificationService = accessor.get(INotificationService);
 			notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${status}`);
 		}
@@ -191,6 +197,20 @@ async function focusMeasure(accessor: ServicesAccessor, args: readonly unknown[]
 	}
 
 	await showRuntimeResult(notificationService, accessor.get(IEspressivoRuntimeService).focusMeasures(measures));
+}
+
+async function openSourceScore(accessor: ServicesAccessor): Promise<void> {
+	const notificationService = accessor.get(INotificationService);
+	const previewStateResult = await accessor.get(IEspressivoRuntimeService).getPreviewState();
+	if (!previewStateResult.ok || !previewStateResult.data) {
+		notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${previewStateResult.message}`);
+		return;
+	}
+
+	await accessor.get(IEditorService).openEditor({
+		resource: URI.file(previewStateResult.data.input),
+		options: { pinned: true }
+	}, SIDE_GROUP);
 }
 
 function parseMeasures(value: unknown): number[] {
