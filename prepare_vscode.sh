@@ -200,8 +200,18 @@ done
 
 espressivoWorkbenchMain="src/vs/workbench/workbench.common.main.ts"
 espressivoContributionImport="import './contrib/espressivo/browser/espressivo.contribution.js';"
+espressivoContributionAnchor="import './contrib/opener/browser/opener.contribution.js';"
 if [[ -f "${espressivoWorkbenchMain}" ]] && ! grep -Fq "${espressivoContributionImport}" "${espressivoWorkbenchMain}"; then
-  printf '\n%s\n' "${espressivoContributionImport}" >> "${espressivoWorkbenchMain}"
+  if grep -Fq "${espressivoContributionAnchor}" "${espressivoWorkbenchMain}"; then
+    espressivoWorkbenchMainTmp="$(mktemp)"
+    awk -v anchor="${espressivoContributionAnchor}" -v import="${espressivoContributionImport}" '
+      { print }
+      $0 == anchor { print ""; print "// Espressivo core"; print import }
+    ' "${espressivoWorkbenchMain}" > "${espressivoWorkbenchMainTmp}"
+    mv "${espressivoWorkbenchMainTmp}" "${espressivoWorkbenchMain}"
+  else
+    printf '\n%s\n' "${espressivoContributionImport}" >> "${espressivoWorkbenchMain}"
+  fi
 fi
 # }}}
 
