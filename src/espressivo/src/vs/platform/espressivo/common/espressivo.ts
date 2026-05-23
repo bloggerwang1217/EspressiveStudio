@@ -8,6 +8,7 @@ export const ESPRESSIVO_RUNTIME_ROOT = 'espressivo-runtime';
 export const ESPRESSIVO_PROJECT_STATE_DIR = '.espressivo';
 export const ESPRESSIVO_ACTIVE_SCORE_STATE_PATH = 'work/active-score.json';
 export const ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE = 'espressivo.scorePreview';
+export const ESPRESSIVO_AGENT_SETUP_VIEW_TYPE = 'espressivo.agentSetup';
 export const ESPRESSIVO_PREVIEW_API_ORIGIN = 'http://127.0.0.1:4174';
 export const ESPRESSIVO_PREVIEW_APP_ORIGIN = 'http://127.0.0.1:5173';
 export const ESPRESSIVO_RUNTIME_MAIN_CHANNEL = 'espressivoRuntime';
@@ -15,6 +16,7 @@ export const ESPRESSIVO_PROJECT_MAIN_CHANNEL = 'espressivoProject';
 
 export type EspressivoRuntimeStatus = 'stopped' | 'starting' | 'running' | 'failed';
 export type EspressivoPreviewStatus = 'idle' | 'rendering' | 'ready' | 'validation-error' | 'render-error';
+export type EspressivoAgentPluginStatus = 'installed' | 'disabled' | 'not-installed' | 'unknown';
 
 export interface IEspressivoRuntimeStartOptions {
 	readonly projectRoot?: string;
@@ -83,6 +85,21 @@ export interface IEspressivoRuntimeResult<T> {
 	readonly ok: boolean;
 	readonly message: string;
 	readonly data?: T;
+}
+
+export interface IEspressivoAgentPluginDefinition {
+	readonly id: string;
+	readonly label: string;
+	readonly provider: string;
+	readonly openCommands: readonly string[];
+}
+
+export interface IEspressivoAgentPluginState extends IEspressivoAgentPluginDefinition {
+	readonly status: EspressivoAgentPluginStatus;
+	readonly version: string | undefined;
+	readonly publisher: string | undefined;
+	readonly signIn: 'plugin-owned' | 'not-available' | 'unknown';
+	readonly message: string;
 }
 
 export const enum EspressivoCommandId {
