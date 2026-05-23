@@ -25,10 +25,15 @@ interface IPreviewCommandResponse {
 
 export class EspressivoRuntimeMainService extends Disposable implements IEspressivoRuntimeService {
 
+	private static readonly MAX_RESTART_ATTEMPTS = 3;
+
 	declare readonly _serviceBrand: undefined;
 
 	private process: ChildProcess | undefined;
 	private projectRoot: string | undefined;
+	private restartTimer: ReturnType<typeof setTimeout> | undefined;
+	private restartAttempts = 0;
+	private stopping = false;
 	private state: IEspressivoRuntimeState = this.createState('stopped', undefined, undefined, undefined, 'Runtime is stopped');
 
 	constructor(
@@ -44,9 +49,15 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 	}
 
 	async start(options?: IEspressivoRuntimeStartOptions): Promise<IEspressivoRuntimeState> {
-		if (options?.projectRoot) {
-			this.projectRoot = options.projectRoot;
+		if (options) {
+			if (options.projectRoot) {
+				this.projectRoot = options.projectRoot;
+			}
+			this.restartAttempts = 0;
 		}
+
+		this.stopping = false;
+		this.clearRestartTimer();
 
 		if (this.process && this.process.exitCode === null) {
 			this.state = this.createState('running', this.state.runtimeRoot, this.state.previewAppRoot, this.process.pid, 'Runtime is already running');
@@ -89,6 +100,9 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 					this.process = undefined;
 					const clean = code === 0 || signal === 'SIGTERM';
 					this.state = this.createState(clean ? 'stopped' : 'failed', roots.runtimeRoot, roots.previewAppRoot, undefined, `Runtime exited with code ${code ?? 'null'} signal ${signal ?? 'null'}`);
+					if (!clean && !this.stopping) {
+						this.scheduleRestart();
+					}
 				}
 			});
 
@@ -104,6 +118,9 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 	}
 
 	async stop(): Promise<IEspressivoRuntimeState> {
+		this.stopping = true;
+		this.clearRestartTimer();
+
 		const child = this.process;
 		this.process = undefined;
 
@@ -198,6 +215,36 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 		}
 
 		return 'start';
+	}
+
+	private scheduleRestart(): void {
+		if (this.restartTimer) {
+			return;
+		}
+
+		if (this.restartAttempts >= EspressivoRuntimeMainService.MAX_RESTART_ATTEMPTS) {
+			this.logService.error(`[Espressivo] Runtime restart limit reached after ${this.restartAttempts} attempts`);
+			return;
+		}
+
+		this.restartAttempts++;
+		const delay = Math.min(5000, 1000 * this.restartAttempts);
+		this.state = this.createState('failed', this.state.runtimeRoot, this.state.previewAppRoot, undefined, `Runtime exited unexpectedly. Restarting (${this.restartAttempts}/${EspressivoRuntimeMainService.MAX_RESTART_ATTEMPTS})`);
+		this.logService.warn(`[Espressivo] Runtime exited unexpectedly; restarting in ${delay}ms`);
+
+		this.restartTimer = setTimeout(() => {
+			this.restartTimer = undefined;
+			if (!this.process && !this.stopping) {
+				void this.start();
+			}
+		}, delay);
+	}
+
+	private clearRestartTimer(): void {
+		if (this.restartTimer) {
+			clearTimeout(this.restartTimer);
+			this.restartTimer = undefined;
+		}
 	}
 
 	private async withRunningRuntime<T>(successMessage: string, operation: (roots: { runtimeRoot: string; previewAppRoot: string }) => Promise<T>): Promise<IEspressivoRuntimeResult<T>> {
