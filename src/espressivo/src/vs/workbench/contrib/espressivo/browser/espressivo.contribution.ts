@@ -8,7 +8,7 @@ import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
-import { EspressivoCommandId, ESPRESSIVO_PRODUCT_NAME } from '../../../../platform/espressivo/common/espressivo.js';
+import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_PRODUCT_NAME, ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE } from '../../../../platform/espressivo/common/espressivo.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
 import { WebviewContentPurpose } from '../../webview/browser/webview.js';
@@ -17,7 +17,6 @@ import { IWebviewWorkbenchService } from '../../webviewPanel/browser/webviewWork
 
 const ESPRESSIVO_CATEGORY = localize2('espressivo.category', 'Espressivo');
 const ESPRESSIVO_SCORE_PREVIEW_TITLE = localize('espressivo.scorePreview.title', 'Espressivo Score Preview');
-const ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE = 'espressivo.scorePreview';
 
 let scorePreviewInput: WebviewInput | undefined;
 
@@ -151,7 +150,9 @@ function openEspressivoScorePreview(webviewWorkbenchService: IWebviewWorkbenchSe
 				retainContextWhenHidden: true,
 				tryRestoreScrollPosition: true
 			},
-			contentOptions: {},
+			contentOptions: {
+				allowScripts: true
+			},
 			extension: undefined
 		},
 		ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE,
@@ -174,11 +175,13 @@ function openEspressivoScorePreview(webviewWorkbenchService: IWebviewWorkbenchSe
 }
 
 function getEspressivoScorePreviewHtml(): string {
+	const nonce = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
 	return /* html */ `<!DOCTYPE html>
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${ESPRESSIVO_PREVIEW_APP_ORIGIN}; connect-src ${ESPRESSIVO_PREVIEW_API_ORIGIN} ${ESPRESSIVO_PREVIEW_APP_ORIGIN}; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data: blob: ${ESPRESSIVO_PREVIEW_API_ORIGIN} ${ESPRESSIVO_PREVIEW_APP_ORIGIN};">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
 		<title>${ESPRESSIVO_SCORE_PREVIEW_TITLE}</title>
 		<style>
@@ -192,25 +195,46 @@ function getEspressivoScorePreviewHtml(): string {
 				font-family: var(--vscode-font-family);
 			}
 
-			body {
+			body,
+			.runtime-frame {
+				overflow: hidden;
+			}
+
+			.runtime-frame {
+				width: 100%;
+				height: 100%;
+				border: 0;
+			}
+
+			.status {
+				position: absolute;
+				inset: 0;
 				display: grid;
 				place-items: center;
+				padding: 24px;
+				background: var(--vscode-editor-background);
+				transition: opacity 160ms ease;
 			}
 
-			main {
-				width: min(760px, calc(100vw - 64px));
+			.status.loaded {
+				pointer-events: none;
+				opacity: 0;
+			}
+
+			.status-card {
+				max-width: 520px;
 				border: 1px solid var(--vscode-panel-border);
 				background: var(--vscode-sideBar-background);
-				padding: 28px;
+				padding: 20px;
 			}
 
-			h1 {
-				margin: 0 0 12px;
-				font-size: 22px;
+			.status-title {
+				margin: 0 0 8px;
+				font-size: 16px;
 				font-weight: 600;
 			}
 
-			p {
+			.status-detail {
 				margin: 0;
 				color: var(--vscode-descriptionForeground);
 				font-size: 13px;
@@ -219,10 +243,34 @@ function getEspressivoScorePreviewHtml(): string {
 		</style>
 	</head>
 	<body>
-		<main>
-			<h1>${ESPRESSIVO_SCORE_PREVIEW_TITLE}</h1>
-			<p>Core workbench surface is active. Runtime-backed notation rendering will mount here.</p>
-		</main>
+		<iframe
+			id="runtime"
+			class="runtime-frame"
+			title="${ESPRESSIVO_SCORE_PREVIEW_TITLE}"
+			src="${ESPRESSIVO_PREVIEW_APP_ORIGIN}"
+			sandbox="allow-scripts allow-same-origin"
+		></iframe>
+		<div id="status" class="status">
+			<div class="status-card">
+				<p class="status-title">${ESPRESSIVO_SCORE_PREVIEW_TITLE}</p>
+				<p class="status-detail" id="status-detail">Connecting to ${ESPRESSIVO_PREVIEW_APP_ORIGIN}</p>
+			</div>
+		</div>
+		<script nonce="${nonce}">
+			const frame = document.getElementById('runtime');
+			const status = document.getElementById('status');
+			const statusDetail = document.getElementById('status-detail');
+
+			frame.addEventListener('load', () => {
+				status.classList.add('loaded');
+			});
+
+			setTimeout(() => {
+				if (!status.classList.contains('loaded')) {
+					statusDetail.textContent = 'Preview runtime unavailable at ${ESPRESSIVO_PREVIEW_APP_ORIGIN}';
+				}
+			}, 1600);
+		</script>
 	</body>
 </html>`;
 }
