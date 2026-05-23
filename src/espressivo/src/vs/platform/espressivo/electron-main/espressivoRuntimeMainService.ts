@@ -6,13 +6,13 @@
 import { ChildProcess, spawn } from 'child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { request as httpRequest } from 'http';
-import { isAbsolute, join, resolve } from 'path';
+import { dirname, isAbsolute, join, resolve } from 'path';
 import { isWindows } from '../../../base/common/platform.js';
 import { Disposable } from '../../../base/common/lifecycle.js';
 import { IEnvironmentMainService } from '../../environment/electron-main/environmentMainService.js';
 import { ILifecycleMainService } from '../../lifecycle/electron-main/lifecycleMainService.js';
 import { ILogService } from '../../log/common/log.js';
-import { ESPRESSIVO_ACTIVE_SCORE_STATE_PATH, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_RUNTIME_ROOT, type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeState } from '../common/espressivo.js';
+import { ESPRESSIVO_ACTIVE_SCORE_STATE_PATH, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_RUNTIME_ROOT, type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeStartOptions, type IEspressivoRuntimeState } from '../common/espressivo.js';
 import { IEspressivoRuntimeService } from '../common/espressivoRuntime.js';
 
 interface IPreviewCommandResponse {
@@ -28,6 +28,7 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 	declare readonly _serviceBrand: undefined;
 
 	private process: ChildProcess | undefined;
+	private projectRoot: string | undefined;
 	private state: IEspressivoRuntimeState = this.createState('stopped', undefined, undefined, undefined, 'Runtime is stopped');
 
 	constructor(
@@ -42,7 +43,11 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 		}));
 	}
 
-	async start(): Promise<IEspressivoRuntimeState> {
+	async start(options?: IEspressivoRuntimeStartOptions): Promise<IEspressivoRuntimeState> {
+		if (options?.projectRoot) {
+			this.projectRoot = options.projectRoot;
+		}
+
 		if (this.process && this.process.exitCode === null) {
 			this.state = this.createState('running', this.state.runtimeRoot, this.state.previewAppRoot, this.process.pid, 'Runtime is already running');
 			return this.state;
@@ -64,6 +69,8 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 				cwd: roots.previewAppRoot,
 				env: {
 					...process.env,
+					ESPRESSIVO_PROJECT_ROOT: this.projectRoot ?? roots.runtimeRoot,
+					ESPRESSIVO_ACTIVE_SCORE_STATE: this.resolveActiveScoreStatePath(roots.runtimeRoot) ?? '',
 					ESPRESSIVO_PREVIEW_PORT: '4174'
 				},
 				stdio: ['ignore', 'pipe', 'pipe'],
@@ -283,17 +290,36 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 	}
 
 	private writeActiveScoreState(runtimeRoot: string, input: string): IEspressivoActiveScoreState {
-		const activeKernAbsolute = isAbsolute(input) ? input : resolve(runtimeRoot, input);
+		const activeKernAbsolute = isAbsolute(input) ? input : resolve(this.projectRoot ?? runtimeRoot, input);
 		const activeScoreState: IEspressivoActiveScoreState = {
 			activeKern: input,
 			activeKernAbsolute,
 			previewRuntime: ESPRESSIVO_PREVIEW_API_ORIGIN,
 			updatedAt: new Date().toISOString()
 		};
-		const activeScoreStatePath = join(runtimeRoot, ESPRESSIVO_ACTIVE_SCORE_STATE_PATH);
-		mkdirSync(join(runtimeRoot, 'work'), { recursive: true });
-		writeFileSync(activeScoreStatePath, `${JSON.stringify(activeScoreState, null, 2)}\n`);
+
+		for (const activeScoreStatePath of this.resolveActiveScoreStateTargets(runtimeRoot)) {
+			mkdirSync(dirname(activeScoreStatePath), { recursive: true });
+			writeFileSync(activeScoreStatePath, `${JSON.stringify(activeScoreState, null, 2)}\n`);
+		}
+
 		return activeScoreState;
+	}
+
+	private resolveActiveScoreStatePath(runtimeRoot: string | undefined): string | undefined {
+		const root = this.projectRoot ?? runtimeRoot;
+		return root ? join(root, ESPRESSIVO_ACTIVE_SCORE_STATE_PATH) : undefined;
+	}
+
+	private resolveActiveScoreStateTargets(runtimeRoot: string): string[] {
+		const targets = new Set<string>();
+		targets.add(join(runtimeRoot, ESPRESSIVO_ACTIVE_SCORE_STATE_PATH));
+
+		if (this.projectRoot) {
+			targets.add(join(this.projectRoot, ESPRESSIVO_ACTIVE_SCORE_STATE_PATH));
+		}
+
+		return [...targets];
 	}
 
 	private sleep(duration: number): Promise<void> {
@@ -311,6 +337,8 @@ export class EspressivoRuntimeMainService extends Disposable implements IEspress
 			status,
 			runtimeRoot,
 			previewAppRoot,
+			projectRoot: this.projectRoot,
+			activeScoreStatePath: this.resolveActiveScoreStatePath(runtimeRoot),
 			previewAppOrigin: ESPRESSIVO_PREVIEW_APP_ORIGIN,
 			previewApiOrigin: ESPRESSIVO_PREVIEW_API_ORIGIN,
 			pid,

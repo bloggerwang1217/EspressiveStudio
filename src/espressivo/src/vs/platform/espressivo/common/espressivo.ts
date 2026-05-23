@@ -15,10 +15,16 @@ export const ESPRESSIVO_RUNTIME_MAIN_CHANNEL = 'espressivoRuntime';
 export type EspressivoRuntimeStatus = 'stopped' | 'starting' | 'running' | 'failed';
 export type EspressivoPreviewStatus = 'idle' | 'rendering' | 'ready' | 'validation-error' | 'render-error';
 
+export interface IEspressivoRuntimeStartOptions {
+	readonly projectRoot?: string;
+}
+
 export interface IEspressivoRuntimeState {
 	readonly status: EspressivoRuntimeStatus;
 	readonly runtimeRoot: string | undefined;
 	readonly previewAppRoot: string | undefined;
+	readonly projectRoot: string | undefined;
+	readonly activeScoreStatePath: string | undefined;
 	readonly previewAppOrigin: string;
 	readonly previewApiOrigin: string;
 	readonly pid: number | undefined;

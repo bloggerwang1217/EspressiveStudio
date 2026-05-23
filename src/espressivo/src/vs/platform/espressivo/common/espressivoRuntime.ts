@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createDecorator } from '../../instantiation/common/instantiation.js';
-import { type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeState } from './espressivo.js';
+import { type IEspressivoActiveScoreState, type IEspressivoFocusResult, type IEspressivoPreviewState, type IEspressivoRuntimeResult, type IEspressivoRuntimeStartOptions, type IEspressivoRuntimeState } from './espressivo.js';
 
 export const IEspressivoRuntimeService = createDecorator<IEspressivoRuntimeService>('espressivoRuntimeService');
 
 export interface IEspressivoRuntimeService {
 	readonly _serviceBrand: undefined;
 
-	start(): Promise<IEspressivoRuntimeState>;
+	start(options?: IEspressivoRuntimeStartOptions): Promise<IEspressivoRuntimeState>;
 	stop(): Promise<IEspressivoRuntimeState>;
 	getState(): Promise<IEspressivoRuntimeState>;
 	getPreviewState(): Promise<IEspressivoRuntimeResult<IEspressivoPreviewState>>;

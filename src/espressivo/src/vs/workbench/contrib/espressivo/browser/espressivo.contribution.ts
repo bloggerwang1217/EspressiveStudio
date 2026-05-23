@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
+import { Schemas } from '../../../../base/common/network.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
@@ -11,6 +12,7 @@ import { INotificationService } from '../../../../platform/notification/common/n
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
 import { EspressivoCommandId, ESPRESSIVO_PREVIEW_API_ORIGIN, ESPRESSIVO_PREVIEW_APP_ORIGIN, ESPRESSIVO_PRODUCT_NAME, ESPRESSIVO_SCORE_PREVIEW_VIEW_TYPE, type IEspressivoRuntimeResult } from '../../../../platform/espressivo/common/espressivo.js';
 import { IEspressivoRuntimeService } from '../../../../platform/espressivo/common/espressivoRuntime.js';
+import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
 import { type IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
 import { WebviewContentPurpose } from '../../webview/browser/webview.js';
@@ -107,11 +109,12 @@ export class EspressivoCoreContribution extends Disposable implements IWorkbench
 	constructor(
 		@IWebviewWorkbenchService webviewWorkbenchService: IWebviewWorkbenchService,
 		@IEspressivoRuntimeService espressivoRuntimeService: IEspressivoRuntimeService,
-		@INotificationService notificationService: INotificationService
+		@INotificationService notificationService: INotificationService,
+		@IWorkspaceContextService workspaceContextService: IWorkspaceContextService
 	) {
 		super();
 
-		void espressivoRuntimeService.start().then(state => {
+		void espressivoRuntimeService.start({ projectRoot: resolveEspressivoProjectRoot(workspaceContextService) }).then(state => {
 			if (state.status === 'failed') {
 				notificationService.warn(`${ESPRESSIVO_PRODUCT_NAME}: ${state.message}`);
 			}
@@ -134,7 +137,7 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 
 		run(accessor: ServicesAccessor, ...args: unknown[]): void {
 			if (id === EspressivoCommandId.OpenScorePreview) {
-				void accessor.get(IEspressivoRuntimeService).start();
+				void accessor.get(IEspressivoRuntimeService).start({ projectRoot: resolveEspressivoProjectRoot(accessor.get(IWorkspaceContextService)) });
 				openEspressivoScorePreview(accessor.get(IWebviewWorkbenchService));
 				return;
 			}
@@ -158,6 +161,15 @@ function registerEspressivoAction({ id, title, status }: typeof ESPRESSIVO_ACTIO
 			notificationService.info(`${ESPRESSIVO_PRODUCT_NAME}: ${status}`);
 		}
 	});
+}
+
+function resolveEspressivoProjectRoot(workspaceContextService: IWorkspaceContextService): string | undefined {
+	const workspaceFolder = workspaceContextService.getWorkspace().folders[0];
+	if (workspaceFolder?.uri.scheme === Schemas.file) {
+		return workspaceFolder.uri.fsPath;
+	}
+
+	return undefined;
 }
 
 async function focusMeasure(accessor: ServicesAccessor, args: readonly unknown[]): Promise<void> {
