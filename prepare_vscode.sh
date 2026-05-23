@@ -19,8 +19,7 @@ if [[ -d "${ESPRESSIVO_RUNTIME_SOURCE}" ]]; then
   cp -Rp "${ESPRESSIVO_RUNTIME_SOURCE}/." vscode/resources/app/espressivo-runtime/
   rm -rf \
     vscode/resources/app/espressivo-runtime/.git \
-    vscode/resources/app/espressivo-runtime/node_modules \
-    vscode/resources/app/espressivo-runtime/preview-app/node_modules
+    vscode/resources/app/espressivo-runtime/node_modules
 fi
 
 cp -f LICENSE vscode/LICENSE.txt
